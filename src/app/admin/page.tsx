@@ -1,6 +1,9 @@
 import { Users, Eye, Ticket, CheckCircle2, CalendarHeart, Repeat } from "lucide-react";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdminPage } from "@/lib/admin";
+import { fetchAllRows } from "@/lib/fetch-all";
+import { fetchSalesEvents } from "@/lib/sales";
+import { monthKST, summarizeSales, type StoreSales } from "@/lib/redemption";
 import { CATEGORIES, AREAS } from "@/lib/taxonomy";
 
 type UserRow = {
@@ -23,20 +26,44 @@ const REVISIT_THRESHOLD_MS = 5 * 60 * 1000; // 가입 직후 자동로그인과 
 
 export default async function AdminPage() {
   await requireAdminPage();
-  const [usersRes, interestAreasRes, interestCategoriesRes, couponEventsRes] =
-    await Promise.all([
+  // 한 번에 1,000행까지만 오므로(Supabase 기본값) 전부 나눠 읽는다 — 그렇지 않으면 기록이 1,000건을 넘는 순간 통계가 멈춘다.
+  const [userRows, interestAreaRows, interestCategoryRows, couponEventRows] = await Promise.all([
+    fetchAllRows("admin dashboard users", (from, to) =>
       supabaseAdmin
         .from("users")
-        .select("id, acquisition_source, travel_date, created_at, last_login_at"),
-      supabaseAdmin.from("user_interest_areas").select("area"),
-      supabaseAdmin.from("user_interest_categories").select("category"),
+        .select("id, acquisition_source, travel_date, created_at, last_login_at")
+        .order("id")
+        .range(from, to)
+    ),
+    fetchAllRows("admin dashboard interest areas", (from, to) =>
+      supabaseAdmin.from("user_interest_areas").select("area").order("user_id").order("area").range(from, to)
+    ),
+    fetchAllRows("admin dashboard interest categories", (from, to) =>
+      supabaseAdmin
+        .from("user_interest_categories")
+        .select("category")
+        .order("user_id")
+        .order("category")
+        .range(from, to)
+    ),
+    fetchAllRows("admin dashboard coupon events", (from, to) =>
       supabaseAdmin
         .from("coupon_events")
         .select("event_type, coupons!inner(store_id, is_demo, stores(id, name))")
-        .eq("coupons.is_demo", false),
-    ]);
+        .eq("coupons.is_demo", false)
+        .in("event_type", ["view", "issue", "use"])
+        .order("id")
+        .range(from, to)
+    ),
+  ]);
 
-  const users = (usersRes.data ?? []) as UserRow[];
+  const users = userRows as UserRow[];
+
+  // 매장별 매출(쿠폰 사용 시 입력된 결제 금액). 금액 컬럼이 DB에 없으면 ready=false.
+  const sales = await fetchSalesEvents();
+  const thisMonth = monthKST(new Date().toISOString());
+  const salesAll = summarizeSales(sales.events);
+  const salesThisMonth = summarizeSales(sales.events.filter((e) => monthKST(e.createdAt) === thisMonth));
   const totalUsers = users.length;
 
   // 유입경로
@@ -48,13 +75,13 @@ export default async function AdminPage() {
 
   // 관심 카테고리
   const categoryCounts = new Map<string, number>();
-  for (const row of (interestCategoriesRes.data ?? []) as { category: string }[]) {
+  for (const row of interestCategoryRows as { category: string }[]) {
     categoryCounts.set(row.category, (categoryCounts.get(row.category) ?? 0) + 1);
   }
 
   // 관심 지역 (지역별 회원 지표로 사용)
   const areaCounts = new Map<string, number>();
-  for (const row of (interestAreasRes.data ?? []) as { area: string }[]) {
+  for (const row of interestAreaRows as { area: string }[]) {
     areaCounts.set(row.area, (areaCounts.get(row.area) ?? 0) + 1);
   }
 
@@ -71,7 +98,7 @@ export default async function AdminPage() {
   );
 
   // 쿠폰 조회/발급/사용 + 업체별 집계
-  const events = (couponEventsRes.data ?? []) as unknown as CouponEventRow[];
+  const events = couponEventRows as unknown as CouponEventRow[];
   let viewCount = 0;
   let issueCount = 0;
   let useCount = 0;
@@ -196,6 +223,22 @@ export default async function AdminPage() {
           </table>
         </div>
       </Section>
+
+      <Section ja="クーポン利用の売上（店舗別）">
+        <p className="mt-1 text-caption text-muted">
+          店頭でクーポンを使用処理したときに入力された「お会計金額（割引前）」から集計しています。金額が入力されていない利用は件数だけに含まれます。
+        </p>
+        {!sales.ready ? (
+          <p className="mt-2 rounded-xl border border-dashed border-border p-4 text-caption text-muted">
+            金額の記録は、db/apply/apply-sales-community.sql を Supabase の SQL Editor で実行すると始まります。
+          </p>
+        ) : (
+          <>
+            <SalesTable title={`今月（${thisMonth}）`} rows={salesThisMonth} />
+            <SalesTable title="累計" rows={salesAll} />
+          </>
+        )}
+      </Section>
     </main>
   );
 }
@@ -261,5 +304,62 @@ function SimpleTable({
         </li>
       ))}
     </ul>
+  );
+}
+
+const won = (n: number) => `₩${n.toLocaleString("ko-KR")}`;
+
+function SalesTable({ title, rows }: { title: string; rows: StoreSales[] }) {
+  const total = rows.reduce(
+    (a, r) => ({ uses: a.uses + r.uses, bill: a.bill + r.bill, discount: a.discount + r.discount, paid: a.paid + r.paid }),
+    { uses: 0, bill: 0, discount: 0, paid: 0 }
+  );
+  return (
+    <div className="mt-3">
+      <p className="text-caption font-bold text-muted">{title}</p>
+      <div className="mt-1 overflow-x-auto rounded-2xl border border-border bg-card shadow-card">
+        <table className="w-full text-body">
+          <thead>
+            <tr className="border-b border-border text-left text-caption text-muted">
+              <th className="py-2.5 pl-4 pr-4 font-medium">店舗名</th>
+              <th className="py-2.5 pr-4 font-medium">利用件数</th>
+              <th className="py-2.5 pr-4 font-medium">お会計合計</th>
+              <th className="py-2.5 pr-4 font-medium">割引合計</th>
+              <th className="py-2.5 pr-4 font-medium">お支払い合計</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td className="py-4 pl-4 text-caption text-muted" colSpan={5}>
+                  データがありません
+                </td>
+              </tr>
+            )}
+            {rows.map((r) => (
+              <tr key={r.storeId} className="border-b border-border last:border-0">
+                <td className="py-2.5 pl-4 pr-4 font-medium">{r.storeName}</td>
+                <td className="py-2.5 pr-4 text-muted">
+                  {r.uses}
+                  {r.usesWithAmount < r.uses && <span className="text-caption">（金額あり {r.usesWithAmount}）</span>}
+                </td>
+                <td className="py-2.5 pr-4 text-muted">{won(r.bill)}</td>
+                <td className="py-2.5 pr-4 text-muted">-{won(r.discount)}</td>
+                <td className="py-2.5 pr-4 font-medium text-primary">{won(r.paid)}</td>
+              </tr>
+            ))}
+            {rows.length > 1 && (
+              <tr className="bg-background font-bold">
+                <td className="py-2.5 pl-4 pr-4">合計</td>
+                <td className="py-2.5 pr-4">{total.uses}</td>
+                <td className="py-2.5 pr-4">{won(total.bill)}</td>
+                <td className="py-2.5 pr-4">-{won(total.discount)}</td>
+                <td className="py-2.5 pr-4 text-primary">{won(total.paid)}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

@@ -46,7 +46,7 @@ export async function Nav() {
               {t("お知らせ")}
             </NavLink>
             <NavLink href="/board" className={MENU_ITEM} activeClassName={MENU_ACTIVE} inactiveClassName={MENU_INACTIVE}>
-              Q&amp;A
+              {t("コミュニティ")}
             </NavLink>
             {/* 태블릿 폭: 위에서 숨긴 메뉴(現在地・おすすめ・初めての方へ・お知らせ)와 안내 페이지로 가는 길 */}
             <div className="xl:hidden">

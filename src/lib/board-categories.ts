@@ -1,4 +1,6 @@
 export const BOARD_CATEGORIES = [
+  // 旅の自慢: 다녀온 후기·자랑을 올리는 곳(좋아요가 많으면 「ベスト」). 맨 앞에 둔다.
+  { value: "boast", ja: "旅の自慢" },
   { value: "first_time", ja: "初めての韓国" },
   { value: "gourmet", ja: "グルメ" },
   { value: "beauty", ja: "美容" },

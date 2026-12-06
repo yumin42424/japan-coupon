@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { SIGNUPS_ENABLED } from "@/lib/feature-flags";
+import { normalizeAcquisitionSource } from "@/lib/signup-schema";
 
 // 존재하지 않는 이메일이어도 항상 bcrypt 비교를 한 번 수행해서,
 // 응답 속도로 "이 이메일이 가입되어 있는지"를 추측하지 못하게 한다.
@@ -61,12 +62,27 @@ async function recordLoginAttempt(key: string, success: boolean, limit: LoginLim
 // signup/actions.ts의 signupWithLine/signupWithGoogle이 동의 체크박스가 확인된 경우에만
 // 남겨두는 쿠키. LINE/Google 인가 서버를 왕복하고 돌아온 이 콜백 시점에 그 흔적을 읽어서,
 // 신규 계정 생성 요청이 실제로 동의 화면을 거쳐왔는지 서버 쪽에서도 확인한다.
-async function readOAuthConsent(): Promise<{ agreed: boolean; marketing: boolean }> {
+async function readOAuthConsent(): Promise<{ agreed: boolean; marketing: boolean; source: string | null }> {
   const store = await cookies();
   return {
     agreed: store.get("oauth_consent")?.value === "1",
     marketing: store.get("oauth_consent_marketing")?.value === "1",
+    // 광고 전용 페이지(/lp)에서 온 가입이면 그 유입 경로(signup/actions.ts가 남김). 없으면 null.
+    source: normalizeAcquisitionSource(store.get("oauth_source")?.value),
   };
+}
+
+// 동의 표시는 계정 하나를 만드는 데 한 번만 쓴다. 남겨 두면 같은 기기에서 10분 안에
+// 다른 사람이 동의 화면을 거치지 않고 새 계정을 만들 수 있다.
+async function clearOAuthConsent(): Promise<void> {
+  try {
+    const store = await cookies();
+    store.delete("oauth_consent");
+    store.delete("oauth_consent_marketing");
+    store.delete("oauth_source");
+  } catch {
+    // 쿠키를 고칠 수 없는 실행 환경이면 그대로 둔다(10분 뒤 자동 만료).
+  }
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -76,6 +92,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   pages: {
     signIn: "/login",
+    // 소셜 로그인이 거절되면(가입 전 계정, 취소 등) Auth.js 기본 영어 오류 페이지 대신
+    // 로그인 화면으로 돌아가 일본어 안내(?error=...)를 보여 준다.
+    error: "/login",
   },
   providers: [
     Credentials({
@@ -156,7 +175,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               // LINEは이메일 권한을 별도 신청해야 내려주므로, 없으면 임시 이메일로 대체
               // (users.email이 NOT NULL이라 스키마 변경 없이 우회)
               email: profile?.email || `line_${lineUserId}@line.local`,
-              acquisition_source: "line",
+              acquisition_source: consent.source ?? "line",
               terms_agreed_at: now,
               privacy_agreed_at: now,
               marketing_agreed_at: consent.marketing ? now : null,
@@ -168,6 +187,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           if (error || !created) return false;
           userId = created.id;
+          await clearOAuthConsent();
         }
       } else if (account?.provider === "google") {
         const email = profile?.email;
@@ -180,9 +200,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // 이메일/비밀번호로 이미 가입한 계정이 있으면 그 계정에 그대로 연결된다.
         const { data: existing } = await supabaseAdmin
           .from("users")
-          .select("id")
+          .select("id, password_hash, email_verified_at")
           .eq("email", email)
           .maybeSingle();
+
+        // 메일 확인을 끝내지 않은 비밀번호 계정에는 자동으로 연결하지 않는다. 남의 주소로 먼저 가입해 둔 사람이
+        // 그 비밀번호로 계속 들어올 수 있기 때문이다(계정 선점). 본인이라면 비밀번호로 로그인하면 된다.
+        if (existing?.password_hash && !existing.email_verified_at) {
+          return "/login?error=OAuthAccountNotLinked";
+        }
 
         userId = existing?.id;
 
@@ -198,7 +224,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             .insert({
               email,
               nickname: profile?.name || "Googleユーザー",
-              acquisition_source: "google",
+              acquisition_source: consent.source ?? "google",
               terms_agreed_at: now,
               privacy_agreed_at: now,
               marketing_agreed_at: consent.marketing ? now : null,
@@ -210,6 +236,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           if (error || !created) return false;
           userId = created.id;
+          await clearOAuthConsent();
         }
       } else {
         return true;

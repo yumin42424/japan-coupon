@@ -26,6 +26,13 @@ const CSP = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // 사진이 들어가는 서버 액션(리뷰·게시판)용. 기본 1MB로는 휴대폰 사진이 거절된다. 사진은 브라우저에서 줄여서 보내고
+  // (lib/shrink-image.ts), 한도는 Vercel 함수 요청 한도(4.5MB)보다 낮게 둔다.
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "4mb",
+    },
+  },
   images: {
     remotePatterns: [
       ...(supabaseHostname

@@ -21,6 +21,7 @@ type Coupon = {
   discounted_price: number | null;
   quantity_limit: number | null;
   reusable_after_days: number | null;
+  discount_percent?: number | null;
 };
 
 export function EditCouponForm({ coupon, stores }: { coupon: Coupon; stores: StoreOption[] }) {
@@ -121,6 +122,22 @@ export function EditCouponForm({ coupon, stores }: { coupon: Coupon; stores: Sto
           />
         </label>
       </div>
+
+      <label className="flex flex-col gap-1 text-body font-medium">
+        割引率（%・任意）
+        <input
+          type="number"
+          name="discountPercent"
+          min={1}
+          max={100}
+          defaultValue={coupon.discount_percent ?? ""}
+          placeholder="例: 10 → 店頭でお会計金額を入れると10%割引を自動計算"
+          className="rounded-lg border border-border bg-background px-3 py-2 font-normal outline-none focus:border-primary"
+        />
+        <span className="text-caption font-normal text-muted">
+          「全メニュー10%OFF」のような割合の割引なら入力してください。店頭の使用処理で、お会計金額から割引額・お支払い金額を計算して記録します（店舗別の売上確認に使います）。
+        </span>
+      </label>
 
       <label className="flex flex-col gap-1 text-body font-medium">
         先着順の数量制限（任意）

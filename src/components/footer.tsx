@@ -7,7 +7,7 @@ const MENU_LINKS = [
   { href: "/ranking", ja: "おすすめランキング" },
   { href: "/guide", ja: "初めての方へ" },
   { href: "/notices", ja: "お知らせ" },
-  { href: "/board", ja: "Q&A" },
+  { href: "/board", ja: "コミュニティ" },
 ];
 
 const ABOUT_LINKS = [

@@ -31,14 +31,23 @@ export function NearbyList({ coupons }: { coupons: NearbyCoupon[] }) {
       const timer = setTimeout(() => setStatus("unsupported"), 0);
       return () => clearTimeout(timer);
     }
+    // getCurrentPosition의 timeout은 권한을 "허용한 뒤"부터만 잰다. 권한 창에 답하지 않거나
+    // 일부 앱 내 브라우저처럼 창이 뜨지 않으면 콜백이 영영 오지 않아 "取得しています…"에 멈춘다.
+    // 그래서 따로 15초 뒤에도 그대로면 오류 안내(지역·목록으로 찾기 링크)로 바꾼다. 나중에 위치가 오면 그대로 반영한다.
+    const giveUp = setTimeout(() => setStatus((s) => (s === "loading" ? "error" : s)), 15000);
     navigator.geolocation.getCurrentPosition(
       (p) => {
+        clearTimeout(giveUp);
         setPos({ lat: p.coords.latitude, lng: p.coords.longitude });
         setStatus("granted");
       },
-      (err) => setStatus(err.code === err.PERMISSION_DENIED ? "denied" : "error"),
+      (err) => {
+        clearTimeout(giveUp);
+        setStatus(err.code === err.PERMISSION_DENIED ? "denied" : "error");
+      },
       { enableHighAccuracy: true, timeout: 8000 }
     );
+    return () => clearTimeout(giveUp);
   }, []);
 
   if (status === "loading") {

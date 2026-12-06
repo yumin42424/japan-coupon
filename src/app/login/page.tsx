@@ -8,6 +8,7 @@ import { login, type LoginState } from "./actions";
 import { loginWithLine, loginWithGoogle } from "./oauth-actions";
 import { SIGNUPS_ENABLED } from "@/lib/feature-flags";
 import { useT } from "@/i18n/client";
+import { InAppGoogleGuard } from "@/components/in-app-google-guard";
 
 const initialState: LoginState = {};
 
@@ -18,7 +19,10 @@ export default function LoginPage() {
   // アカウントでここからログインしようとすると signIn コールバックが弾いて
   // ?error= 付きで戻ってくる。その場合だけ案内を出す。
   const searchParams = useSearchParams();
-  const hasOAuthError = searchParams.has("error");
+  const oauthError = searchParams.get("error");
+  // 메일 확인 전의 비밀번호 계정에 Google을 연결하려 한 경우(auth.ts)는 따로 안내한다.
+  const notLinked = oauthError === "OAuthAccountNotLinked";
+  const hasOAuthError = oauthError !== null && !notLinked;
   const justReset = searchParams.get("reset") === "1";
   const callbackUrl = searchParams.get("callbackUrl") ?? undefined;
   const signupHref = callbackUrl ? `/signup?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/signup";
@@ -34,6 +38,13 @@ export default function LoginPage() {
         <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-success/30 bg-success/5 p-3 text-body text-success" role="status">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           {t("パスワードを更新しました。新しいパスワードでログインしてください。")}
+        </p>
+      )}
+
+      {notLinked && (
+        <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-primary/30 bg-primary/5 p-3 text-body text-primary" role="alert">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          {t("このメールアドレスは、メールアドレスとパスワードで登録されています。下のフォームからログインしてください。")}
         </p>
       )}
 
@@ -115,15 +126,17 @@ export default function LoginPage() {
                 {t("LINEでログイン")}
               </button>
             </form>
-            <form action={loginWithGoogle}>
-              {callbackUrl && <input type="hidden" name="callbackUrl" value={callbackUrl} />}
-              <button
-                type="submit"
-                className="w-full rounded-lg border border-border bg-card px-4 py-3 text-body font-semibold text-foreground shadow-card transition hover:bg-background"
-              >
-                {t("Googleでログイン")}
-              </button>
-            </form>
+            <InAppGoogleGuard>
+              <form action={loginWithGoogle}>
+                {callbackUrl && <input type="hidden" name="callbackUrl" value={callbackUrl} />}
+                <button
+                  type="submit"
+                  className="w-full rounded-lg border border-border bg-card px-4 py-3 text-body font-semibold text-foreground shadow-card transition hover:bg-background"
+                >
+                  {t("Googleでログイン")}
+                </button>
+              </form>
+            </InAppGoogleGuard>
           </div>
         </>
       )}

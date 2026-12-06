@@ -3,15 +3,18 @@
 import * as Sentry from "@sentry/nextjs";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdminUser } from "@/lib/admin";
-import { isMissingColumnError } from "@/lib/audit";
 import { canRedeemForStore, isOwnCoupon, type RedeemActor } from "@/lib/redeem-access";
 import { getRedeemActor } from "@/lib/staff";
-import { todayKST } from "@/lib/date";
+import { todayKST, isBeforeStart } from "@/lib/date";
 import { extractCouponCode } from "@/lib/coupon-code";
 import { POINTS_PER_USE } from "@/lib/point-policy";
+import { computeRedemptionAmounts, type RedemptionAmounts } from "@/lib/redemption";
+import { getCouponDiscountPercent, insertUseEvent } from "@/lib/sales";
 
 export type RedeemState = {
-  step: "input" | "found" | "used" | "invalid" | "expired" | "unavailable" | "forbidden" | "own" | "done";
+  step: "input" | "found" | "used" | "invalid" | "expired" | "not_started" | "unavailable" | "forbidden" | "own" | "done";
+  // step이 "not_started"일 때 이용 시작일(YYYY-MM-DD)
+  validFrom?: string;
   issueEventId?: string;
   couponId?: string;
   userId?: string;
@@ -19,6 +22,14 @@ export type RedeemState = {
   storeName?: string;
   couponTitle?: string;
   nickname?: string;
+  // 쿠폰 할인율(%). 있으면 결제 금액 입력이 필수
+  discountPercent?: number | null;
+  // "found"로 되돌아왔을 때 금액 입력 오류
+  amountError?: "amount_required" | "amount_invalid";
+  // "done"일 때 기록한 금액(원). 금액을 입력하지 않은 경우 없음
+  billAmount?: number;
+  discountAmount?: number;
+  paidAmount?: number;
 };
 
 type IssueRow = {
@@ -26,9 +37,19 @@ type IssueRow = {
   coupon_id: string;
   user_id: string | null;
   reissue_key: string;
-  coupons: { title: string; store_id: string | null; valid_to: string; is_active: boolean; stores: { name: string; is_active: boolean } | null } | null;
+  coupons: { title: string; store_id: string | null; valid_from: string | null; valid_to: string; is_active: boolean; stores: { name: string; is_active: boolean } | null } | null;
   users: { nickname: string } | null;
 };
+
+let warnedMissingAmountColumns = false;
+function warnMissingAmountColumns() {
+  if (warnedMissingAmountColumns) return;
+  warnedMissingAmountColumns = true;
+  Sentry.captureMessage(
+    "coupon_events amount columns are missing: redemptions are recorded without the bill amount. Apply db/apply/apply-sales-community.sql.",
+    { level: "warning", tags: { area: "redeem" } }
+  );
+}
 
 let warnedMissingAuditColumn = false;
 function warnMissingAuditColumn() {
@@ -70,26 +91,33 @@ async function runRedeem(
   const { userId: processedBy, actor } = who;
 
   if (formData.get("confirm") === "true") {
-    return confirmRedeem(processedBy, actor, String(formData.get("issueEventId") ?? ""));
+    // 확정 단계: 쿠폰을 다시 조회해 화면 표시용 정보와 할인율을 얻고, 금액을 검사한 뒤 사용 처리한다.
+    // (QR을 찍으면 바로 확정하던 방식은, 매장 매출을 남기기 위해 "금액 입력 → 확정"으로 바뀌었다)
+    const issueEventId = String(formData.get("issueEventId") ?? "");
+    const found = await lookupRedeem(processedBy, actor, issueEventId);
+    if (found.step !== "found") return found;
+    const checked = computeRedemptionAmounts(formData.get("bill"), found.discountPercent);
+    if (!checked.ok) return { ...found, amountError: checked.reason };
+    const result = await confirmRedeem(processedBy, actor, issueEventId, checked.amounts);
+    return { ...result, storeName: found.storeName, couponTitle: found.couponTitle, nickname: found.nickname, discountPercent: found.discountPercent };
   }
 
-  const found = await lookupRedeem(processedBy, actor, extractCouponCode(String(formData.get("code") ?? "")));
-  // QR 스캔으로 들어온 요청은 조회에 성공하면 그 자리에서 바로 사용 처리한다(모든 검사는 confirmRedeem 이 다시 한다).
-  if (found.step === "found" && found.issueEventId && formData.get("instant") === "true") {
-    const result = await confirmRedeem(processedBy, actor, found.issueEventId);
-    return { ...result, storeName: found.storeName, couponTitle: found.couponTitle, nickname: found.nickname };
-  }
-  return found;
+  return lookupRedeem(processedBy, actor, extractCouponCode(String(formData.get("code") ?? "")));
 }
 
-async function confirmRedeem(processedBy: string, actor: RedeemActor, issueEventId: string): Promise<RedeemState> {
+async function confirmRedeem(
+  processedBy: string,
+  actor: RedeemActor,
+  issueEventId: string,
+  amounts: RedemptionAmounts | null
+): Promise<RedeemState> {
   // 화면에서 넘어온 hidden 값(couponId/userId/reissueKey)은 믿지 않고, 발급 이벤트 ID 하나만 받아서
   // 나머지는 DB에서 다시 읽는다 — 서로 다른 쿠폰/회원 값이 섞여 들어와도 엉뚱한 사용 처리가 되지 않게.
   if (!UUID_RE.test(issueEventId)) return { step: "invalid" };
 
   const { data: issueRow } = await supabaseAdmin
     .from("coupon_events")
-    .select("id, coupon_id, user_id, reissue_key, coupons(store_id, valid_to, is_active, stores(is_active))")
+    .select("id, coupon_id, user_id, reissue_key, coupons(store_id, valid_from, valid_to, is_active, stores(is_active))")
     .eq("id", issueEventId)
     .eq("event_type", "issue")
     .maybeSingle();
@@ -98,6 +126,7 @@ async function confirmRedeem(processedBy: string, actor: RedeemActor, issueEvent
   // 직원은 자기 매장의 쿠폰만 — 다른 사용 처리 검사보다 먼저, 그리고 쿠폰 정보는 하나도 돌려주지 않고 거절한다.
   const confirmCoupon = issueRow.coupons as unknown as {
     store_id: string | null;
+    valid_from: string | null;
     valid_to: string;
     is_active: boolean;
     stores: { is_active: boolean } | null;
@@ -126,25 +155,27 @@ async function confirmRedeem(processedBy: string, actor: RedeemActor, issueEvent
   if (couponRow && couponRow.valid_to < todayKST()) {
     return { step: "expired" };
   }
+  // 화면에 「利用期間: 시작일〜종료일」로 안내하므로, 시작일 전에는 매장에서 사용 처리하지 않는다(한국 날짜 기준).
+  if (couponRow && isBeforeStart(couponRow.valid_from, todayKST())) {
+    return { step: "not_started", validFrom: couponRow.valid_from ?? undefined };
+  }
   if (couponRow && (!couponRow.is_active || !couponRow.stores?.is_active)) {
     return { step: "unavailable" };
   }
 
   // 사용 기록은 (회원, 쿠폰, 사이클) 부분 유니크 인덱스가 최종 방어선이다. 동시에 두 번 처리되면
   // 한쪽 insert가 실패하는데, 그때는 포인트도 주지 않아야 한다(이전엔 insert 결과를 무시해서 포인트가 두 번 적립될 수 있었음).
-  const useRow = {
-    coupon_id: couponId,
-    user_id: userId,
-    event_type: "use",
-    reissue_key: reissueKey,
-  };
-  // redeemed_by(처리한 관리자)는 db/migrations/20261028_redeem_audit.sql 로 추가되는 컬럼이다.
-  // 아직 운영 DB에 적용되지 않았으면(컬럼 없음 오류일 때만) 컬럼 없이 다시 시도해서 사용 처리 자체는 멈추지 않게 한다.
-  let { error: useError } = await supabaseAdmin.from("coupon_events").insert({ ...useRow, redeemed_by: processedBy });
-  if (isMissingColumnError(useError, "redeemed_by")) {
-    warnMissingAuditColumn();
-    ({ error: useError } = await supabaseAdmin.from("coupon_events").insert(useRow));
-  }
+  // redeemed_by(처리자, 20261028)·결제 금액(20261206) 컬럼이 아직 운영 DB에 없으면 그 값만 빼고 저장해서
+  // 사용 처리 자체는 멈추지 않게 한다(insertUseEvent 안에서 "컬럼 없음" 오류일 때만 다시 시도).
+  const { error: useError, droppedAmounts, droppedAudit } = await insertUseEvent(
+    { coupon_id: couponId, user_id: userId, reissue_key: reissueKey },
+    {
+      redeemed_by: processedBy,
+      ...(amounts ? { bill_amount: amounts.bill, discount_amount: amounts.discount, paid_amount: amounts.paid } : {}),
+    }
+  );
+  if (droppedAudit) warnMissingAuditColumn();
+  if (droppedAmounts) warnMissingAmountColumns();
   if (useError) {
     if (useError.code === "23505") return { step: "used" };
     Sentry.captureException(new Error(`redeem: use event insert failed (${useError.code})`));
@@ -163,7 +194,9 @@ async function confirmRedeem(processedBy: string, actor: RedeemActor, issueEvent
     Sentry.captureException(new Error(`redeem: point award failed (${pointError.code}) for issue ${issueEventId}`));
   }
 
-  return { step: "done" };
+  return amounts
+    ? { step: "done", billAmount: amounts.bill, discountAmount: amounts.discount, paidAmount: amounts.paid }
+    : { step: "done" };
 }
 
 async function lookupRedeem(processedBy: string, actor: RedeemActor, code: string): Promise<RedeemState> {
@@ -172,7 +205,7 @@ async function lookupRedeem(processedBy: string, actor: RedeemActor, code: strin
 
   const { data: issueRow } = await supabaseAdmin
     .from("coupon_events")
-    .select("id, coupon_id, user_id, reissue_key, coupons(title, store_id, valid_to, is_active, stores(name, is_active)), users(nickname)")
+    .select("id, coupon_id, user_id, reissue_key, coupons(title, store_id, valid_from, valid_to, is_active, stores(name, is_active)), users(nickname)")
     .eq("id", code)
     .eq("event_type", "issue")
     .maybeSingle();
@@ -186,6 +219,9 @@ async function lookupRedeem(processedBy: string, actor: RedeemActor, code: strin
 
   if (issue.coupons && issue.coupons.valid_to < todayKST()) {
     return { step: "expired" };
+  }
+  if (issue.coupons && isBeforeStart(issue.coupons.valid_from, todayKST())) {
+    return { step: "not_started", validFrom: issue.coupons.valid_from ?? undefined };
   }
 
   if (issue.coupons && (!issue.coupons.is_active || !issue.coupons.stores?.is_active)) {
@@ -205,6 +241,7 @@ async function lookupRedeem(processedBy: string, actor: RedeemActor, code: strin
 
   return {
     step: "found",
+    discountPercent: await getCouponDiscountPercent(issue.coupon_id),
     issueEventId: issue.id,
     couponId: issue.coupon_id,
     userId: issue.user_id,

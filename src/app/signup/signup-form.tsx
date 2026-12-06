@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { signup, signupWithLine, signupWithGoogle, type SignupState } from "./actions";
 import { useT } from "@/i18n/client";
+import { InAppGoogleGuard } from "@/components/in-app-google-guard";
 
 const initialState: SignupState = {};
 
@@ -37,6 +38,7 @@ export function SignupForm({
           <input type="hidden" name="agreeTerms" value={agreeTerms ? "on" : ""} />
           <input type="hidden" name="agreePrivacy" value={agreePrivacy ? "on" : ""} />
           <input type="hidden" name="agreeMarketing" value={agreeMarketing ? "on" : ""} />
+          <input type="hidden" name="acquisitionSource" value={acquisitionSource} />
           {callbackUrl && <input type="hidden" name="callbackUrl" value={callbackUrl} />}
           <button
             type="submit"
@@ -46,19 +48,22 @@ export function SignupForm({
             {t("LINEで続ける")}
           </button>
         </form>
-        <form action={signupWithGoogle}>
-          <input type="hidden" name="agreeTerms" value={agreeTerms ? "on" : ""} />
-          <input type="hidden" name="agreePrivacy" value={agreePrivacy ? "on" : ""} />
-          <input type="hidden" name="agreeMarketing" value={agreeMarketing ? "on" : ""} />
-          {callbackUrl && <input type="hidden" name="callbackUrl" value={callbackUrl} />}
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="w-full rounded-lg border border-border bg-card px-4 py-3 text-body font-semibold text-foreground shadow-card transition hover:bg-background disabled:opacity-40"
-          >
-            {t("Googleで続ける")}
-          </button>
-        </form>
+        <InAppGoogleGuard>
+          <form action={signupWithGoogle}>
+            <input type="hidden" name="agreeTerms" value={agreeTerms ? "on" : ""} />
+            <input type="hidden" name="agreePrivacy" value={agreePrivacy ? "on" : ""} />
+            <input type="hidden" name="agreeMarketing" value={agreeMarketing ? "on" : ""} />
+            <input type="hidden" name="acquisitionSource" value={acquisitionSource} />
+            {callbackUrl && <input type="hidden" name="callbackUrl" value={callbackUrl} />}
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="w-full rounded-lg border border-border bg-card px-4 py-3 text-body font-semibold text-foreground shadow-card transition hover:bg-background disabled:opacity-40"
+            >
+              {t("Googleで続ける")}
+            </button>
+          </form>
+        </InAppGoogleGuard>
       </div>
 
       <div className="mt-5 flex items-center gap-3 text-caption text-muted">

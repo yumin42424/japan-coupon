@@ -255,12 +255,18 @@ async function FilteredCouponList({ raw }: { raw: RawCouponListParams }) {
   const limitedIds = coupons.filter((c) => c.quantity_limit != null).map((c) => c.id);
   const issuedCount = new Map<string, number>();
   if (limitedIds.length > 0) {
-    const { data: issued } = await supabaseAdmin
-      .from("coupon_events")
-      .select("coupon_id")
-      .eq("event_type", "issue")
-      .in("coupon_id", limitedIds);
-    for (const row of issued ?? []) issuedCount.set(row.coupon_id, (issuedCount.get(row.coupon_id) ?? 0) + 1);
+    // 행을 받아 와서 세면 1,000행 제한에 걸려 남은 수량이 실제보다 많게 보일 수 있다 — 쿠폰마다 개수만 센다(한 페이지 최대 24개).
+    const counted = await Promise.all(
+      limitedIds.map(async (couponId) => {
+        const { count } = await supabaseAdmin
+          .from("coupon_events")
+          .select("id", { count: "exact", head: true })
+          .eq("event_type", "issue")
+          .eq("coupon_id", couponId);
+        return [couponId, count ?? 0] as const;
+      })
+    );
+    for (const [couponId, n] of counted) issuedCount.set(couponId, n);
   }
 
   const chip = (active: boolean) =>

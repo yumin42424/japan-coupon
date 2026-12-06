@@ -11,6 +11,11 @@ export function todayKST(): string {
   return kstDateString(new Date(Date.now()));
 }
 
+// 쿠폰 이용 시작일(valid_from, YYYY-MM-DD) 전인가. 시작일 당일은 이용 가능, 값이 없으면 시작일 제한 없음으로 본다.
+export function isBeforeStart(validFrom: string | null | undefined, today: string): boolean {
+  return !!validFrom && today < validFrom;
+}
+
 export function addDaysKST(days: number): string {
   return kstDateString(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
 }

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdminPage } from "@/lib/admin";
 import { EditCouponForm } from "./edit-coupon-form";
+import { getCouponDiscountPercent } from "@/lib/sales";
 
 export default async function EditCouponPage({
   params,
@@ -23,6 +24,8 @@ export default async function EditCouponPage({
   ]);
 
   if (!coupon) notFound();
+  // 할인율은 20261206 마이그레이션으로 추가되는 컬럼이라 따로 읽는다(없으면 빈 칸).
+  const discountPercent = await getCouponDiscountPercent(id);
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
@@ -30,7 +33,7 @@ export default async function EditCouponPage({
         クーポンを編集
       </h1>
       <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-card">
-        <EditCouponForm coupon={coupon} stores={stores ?? []} />
+        <EditCouponForm coupon={{ ...coupon, discount_percent: discountPercent }} stores={stores ?? []} />
       </section>
     </main>
   );

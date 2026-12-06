@@ -105,21 +105,33 @@ export async function deleteAccount(
   // 이메일 인증/비밀번호 재설정 토큰(auth_tokens)은 users를 참조(FK)하므로 먼저 지우지 않으면 users 삭제가 막힐 수 있다.
   await supabaseAdmin.from("auth_tokens").delete().eq("user_id", userId);
   if (userRow?.email) {
-    await supabaseAdmin.from("login_attempts").delete().like("email", `%|${userRow.email}`);
+    // 이메일의 "_"·"%"는 LIKE에서 와일드카드라서, 비슷한 다른 주소의 기록까지 지우지 않게 이스케이프한다.
+    const likeSafeEmail = userRow.email.replace(/[\\%_]/g, "\\$&");
+    await supabaseAdmin.from("login_attempts").delete().like("email", `%|${likeSafeEmail}`);
     await supabaseAdmin.from("login_attempts").delete().eq("email", userRow.email);
+    // 비밀번호 재설정 요청 횟수 기록(lib/rate-limit.ts, 키에 이메일 주소가 들어감)도 함께 지운다.
+    await supabaseAdmin.from("signup_attempts").delete().eq("ip", `reset:email:${userRow.email}`);
   }
+  // 회원 ID로 남는 횟수 기록(게시글 작성·확인 메일 재발송)
+  await supabaseAdmin.from("signup_attempts").delete().in("ip", [`post:user:${userId}`, `verify-resend:${userId}`]);
   await supabaseAdmin.from("coupon_events").delete().eq("user_id", userId);
   await supabaseAdmin.from("point_events").delete().eq("user_id", userId);
   await supabaseAdmin.from("user_interest_categories").delete().eq("user_id", userId);
   await supabaseAdmin.from("user_interest_areas").delete().eq("user_id", userId);
-  const [{ data: ownPosts }, { data: ownReviews }] = await Promise.all([
+  const [{ data: ownPosts }, { data: ownReviews }, { data: ownComments }] = await Promise.all([
     supabaseAdmin.from("posts").select("title, body").eq("user_id", userId),
     supabaseAdmin.from("reviews").select("body").eq("user_id", userId),
+    // 게시판 댓글(20261206 마이그레이션 전이면 테이블이 없어 빈 결과)
+    supabaseAdmin.from("post_comments").select("body").eq("user_id", userId),
   ]);
   await forgetTranslations([
     ...(ownPosts ?? []).flatMap((post) => [post.title, post.body]),
     ...(ownReviews ?? []).map((review) => review.body),
+    ...((ownComments ?? []) as { body: string }[]).map((comment) => comment.body),
   ]);
+  // 회원이 지워지면 DB가 함께 지우지만(FK), 순서와 상관없이 확실히 남지 않게 먼저 지운다. 테이블이 없으면 아무 일도 없다.
+  await supabaseAdmin.from("post_comments").delete().eq("user_id", userId);
+  await supabaseAdmin.from("post_votes").delete().eq("user_id", userId);
   await supabaseAdmin.from("posts").delete().eq("user_id", userId);
   await supabaseAdmin.from("reviews").delete().eq("user_id", userId);
   const { error } = await supabaseAdmin.from("users").delete().eq("id", userId);

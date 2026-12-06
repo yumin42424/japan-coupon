@@ -7,6 +7,8 @@ import type { RedeemState } from "./actions";
 import { QrScanner } from "@/components/qr-scanner";
 import { useT } from "@/i18n/client";
 import { extractCouponCode } from "@/lib/coupon-code";
+import { computeRedemptionAmounts } from "@/lib/redemption";
+import { AmountTable } from "@/components/amount-table";
 
 const initialState: RedeemState = { step: "input" };
 
@@ -21,15 +23,12 @@ export function RedeemForm({
   const t = useT();
   const [state, formAction, pending] = useActionState(action, initialState);
   const [code, setCode] = useState("");
-  // QR로 읽은 코드는 확인 단계 없이 바로 사용 처리한다(직원이 손으로 입력한 코드는 오타가 있을 수 있어 확인 단계를 거친다).
-  const [instant, setInstant] = useState(false);
+  const [bill, setBill] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
 
+  // QR을 읽으면 바로 조회한다. 조회되면 결제 금액을 넣고 확정하는 화면으로 넘어간다(매장 매출 기록용).
   const handleScan = (value: string) => {
-    flushSync(() => {
-      setCode(extractCouponCode(value));
-      setInstant(true);
-    });
+    flushSync(() => setCode(extractCouponCode(value)));
     formRef.current?.requestSubmit();
   };
 
@@ -50,6 +49,14 @@ export function RedeemForm({
             </p>
           </div>
         )}
+        {typeof state.billAmount === "number" && typeof state.paidAmount === "number" && (
+          <AmountTable
+            bill={state.billAmount}
+            discount={state.discountAmount ?? 0}
+            paid={state.paidAmount}
+            percent={state.discountPercent ?? null}
+          />
+        )}
         <p className="mt-1 text-body text-muted">
           {t("10ポイントが付与されました。")}
         </p>
@@ -64,6 +71,7 @@ export function RedeemForm({
   }
 
   if (state.step === "found") {
+    const preview = computeRedemptionAmounts(bill, state.discountPercent);
     return (
       <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
         <p className="text-caption text-muted">{state.storeName}</p>
@@ -74,12 +82,44 @@ export function RedeemForm({
           </span>
           {state.nickname}
         </p>
-        <form action={formAction} className="mt-4">
+        <form action={formAction} className="mt-4 flex flex-col gap-3">
           <input type="hidden" name="confirm" value="true" />
           <input type="hidden" name="issueEventId" value={state.issueEventId} />
-          <input type="hidden" name="couponId" value={state.couponId} />
-          <input type="hidden" name="userId" value={state.userId} />
-          <input type="hidden" name="reissueKey" value={state.reissueKey} />
+          <label className="flex flex-col gap-1.5 text-body font-medium">
+            {t("お会計金額（割引前・ウォン）")}
+            <input
+              type="text"
+              name="bill"
+              inputMode="numeric"
+              autoComplete="off"
+              autoFocus
+              value={bill}
+              onChange={(e) => setBill(e.target.value)}
+              placeholder="50000"
+              className="rounded-lg border border-border bg-background px-3.5 py-2.5 text-h3 font-bold outline-none focus:border-primary"
+            />
+          </label>
+          <p className="text-caption text-muted">
+            {state.discountPercent
+              ? t("このクーポンの割引率: {percent}%", { percent: state.discountPercent })
+              : t("金額の入力は任意です（このクーポンには割引率が設定されていません）。")}
+          </p>
+          {preview.ok && preview.amounts && (
+            <AmountTable
+              bill={preview.amounts.bill}
+              discount={preview.amounts.discount}
+              paid={preview.amounts.paid}
+              percent={state.discountPercent ?? null}
+            />
+          )}
+          {state.amountError && (
+            <p className="flex items-center gap-1.5 text-body text-primary" role="alert">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {state.amountError === "amount_required"
+                ? t("お会計金額を入力してください。")
+                : t("金額は1以上の数字で入力してください。")}
+            </p>
+          )}
           <button
             type="submit"
             disabled={pending}
@@ -95,7 +135,6 @@ export function RedeemForm({
 
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-3">
-      <input type="hidden" name="instant" value={instant ? "true" : ""} />
       <input
         type="text"
         name="code"
@@ -103,7 +142,6 @@ export function RedeemForm({
         value={code}
         onChange={(e) => {
           setCode(e.target.value);
-          setInstant(false);
         }}
         placeholder={t("クーポンコード")}
         className="rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-body outline-none focus:border-primary"
@@ -125,6 +163,12 @@ export function RedeemForm({
         <p className="flex items-center gap-1.5 text-body text-primary">
           <AlertCircle className="h-4 w-4 shrink-0" />
           {t("このクーポンは有効期限が終了しています。")}
+        </p>
+      )}
+      {state.step === "not_started" && (
+        <p className="flex items-center gap-1.5 text-body text-primary">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {t("このクーポンは{date}から利用できます。", { date: state.validFrom ?? "" })}
         </p>
       )}
       {state.step === "forbidden" && (
@@ -160,3 +204,4 @@ export function RedeemForm({
     </form>
   );
 }
+

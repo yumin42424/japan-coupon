@@ -14,7 +14,7 @@ const PRIMARY_LINKS = [
   { href: "/ranking", ja: "おすすめ" },
   { href: "/guide", ja: "初めての方へ" },
   { href: "/notices", ja: "お知らせ" },
-  { href: "/board", ja: "韓国旅行Q&A" },
+  { href: "/board", ja: "韓国旅行コミュニティ" },
 ];
 
 const SECONDARY_LINKS = [

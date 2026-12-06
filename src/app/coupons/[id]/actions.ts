@@ -197,6 +197,25 @@ async function hasUsedCouponAtStore(userId: string, storeId: string): Promise<bo
 }
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_BUCKET = "review-photos";
+
+// 공개 URL(.../storage/v1/object/public/review-photos/<경로>)에서 버킷 안의 경로만 꺼낸다. 형식이 다르면 null.
+function reviewPhotoPath(photoUrl: string | null | undefined): string | null {
+  if (!photoUrl) return null;
+  const marker = `/storage/v1/object/public/${PHOTO_BUCKET}/`;
+  const at = photoUrl.indexOf(marker);
+  if (at < 0) return null;
+  const path = decodeURIComponent(photoUrl.slice(at + marker.length));
+  return path && !path.includes("..") ? path : null;
+}
+
+// 리뷰를 지우거나 사진을 바꾸면 예전 사진 파일도 지운다 — 공개 버킷이라 남겨 두면 주소만 알면 계속 보인다.
+async function removeReviewPhoto(photoUrl: string | null | undefined) {
+  const path = reviewPhotoPath(photoUrl);
+  if (!path) return;
+  const { error } = await supabaseAdmin.storage.from(PHOTO_BUCKET).remove([path]);
+  if (error) Sentry.captureException(new Error(`review photo cleanup failed: ${error.message}`));
+}
 
 // 클라이언트가 보낸 Content-Type만 믿지 않고, 파일 앞부분(매직 바이트)이 실제 JPEG/PNG/WebP인지 확인한다.
 async function looksLikeAllowedImage(file: File): Promise<boolean> {
@@ -264,18 +283,18 @@ export async function submitReview(
     }
     const path = `${session.user.id}/${storeId}-${Date.now()}.${ext}`;
     const { error: uploadError } = await supabaseAdmin.storage
-      .from("review-photos")
+      .from(PHOTO_BUCKET)
       .upload(path, photo, { contentType: photo.type, upsert: false });
     if (uploadError) {
       return { error: "写真のアップロードに失敗しました。しばらくしてからもう一度お試しください。" };
     }
-    const { data: publicUrlData } = supabaseAdmin.storage.from("review-photos").getPublicUrl(path);
+    const { data: publicUrlData } = supabaseAdmin.storage.from(PHOTO_BUCKET).getPublicUrl(path);
     payload.photo_url = publicUrlData.publicUrl;
   }
 
   const { data: previousReview } = await supabaseAdmin
     .from("reviews")
-    .select("body")
+    .select("body, photo_url")
     .eq("store_id", storeId)
     .eq("user_id", session.user.id)
     .maybeSingle();
@@ -285,9 +304,14 @@ export async function submitReview(
     .upsert(payload, { onConflict: "store_id,user_id" });
 
   if (error) {
+    // 저장에 실패하면 방금 올린 사진이 주인 없이 공개 버킷에 남지 않게 지운다.
+    if (payload.photo_url) await removeReviewPhoto(payload.photo_url);
     return { error: "口コミの投稿に失敗しました。しばらくしてからもう一度お試しください。" };
   }
   if (previousReview?.body && previousReview.body !== body) await forgetTranslations([previousReview.body]);
+  if (payload.photo_url && previousReview?.photo_url && previousReview.photo_url !== payload.photo_url) {
+    await removeReviewPhoto(previousReview.photo_url);
+  }
 
   revalidatePath(`/coupons/${couponId}`);
   return {};
@@ -301,7 +325,7 @@ export async function deleteReview(reviewId: string, couponId: string) {
 
   const { data: review } = await supabaseAdmin
     .from("reviews")
-    .select("user_id, body")
+    .select("user_id, body, photo_url")
     .eq("id", reviewId)
     .maybeSingle();
 
@@ -310,7 +334,9 @@ export async function deleteReview(reviewId: string, couponId: string) {
     return;
   }
 
-  await supabaseAdmin.from("reviews").delete().eq("id", reviewId);
+  const { error: deleteError } = await supabaseAdmin.from("reviews").delete().eq("id", reviewId);
+  if (deleteError) return;
+  await removeReviewPhoto(review.photo_url);
   await forgetTranslations([review.body]);
   revalidatePath(`/coupons/${couponId}`);
 }

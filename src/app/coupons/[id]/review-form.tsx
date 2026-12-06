@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from "react";
 import { Star, AlertCircle, Camera, X } from "lucide-react";
 import { submitReview, type ReviewState } from "./actions";
 import { useT } from "@/i18n/client";
+import { shrinkInputFiles } from "@/lib/shrink-image";
 
 const initialState: ReviewState = {};
 
@@ -26,13 +27,15 @@ export function ReviewForm({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isEdit = initialBody != null;
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) {
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    if (!input.files?.[0]) {
       setPhotoPreview(null);
       return;
     }
-    setPhotoPreview(URL.createObjectURL(file));
+    // 휴대폰 사진은 업로드 한도를 넘기 쉬우므로 브라우저에서 먼저 줄인다(lib/shrink-image.ts).
+    const [file] = await shrinkInputFiles(input);
+    setPhotoPreview(file ? URL.createObjectURL(file) : null);
   };
 
   const clearPhoto = () => {

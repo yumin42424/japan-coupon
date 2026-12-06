@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdmin } from "@/lib/admin";
 import { pretranslate } from "@/i18n/content";
+import { isMissingColumnError } from "@/lib/audit";
 
 // saved: 방금 등록한 쿠폰이 공개인지 비공개인지 (등록 화면에 안내를 띄우는 데 쓴다)
 export type CouponFormState = { error?: string; saved?: "public" | "hidden" };
@@ -27,6 +28,7 @@ type CouponInput = {
   discountedPrice: number | null;
   quantityLimit: number | null;
   reusableAfterDays: number | null;
+  discountPercent: number | null;
 };
 
 function isRealDate(value: string): boolean {
@@ -83,6 +85,11 @@ function parseCouponForm(formData: FormData): { value: CouponInput } | { error: 
     return { error: "再利用間隔は1〜365の整数（日）で入力してください。" };
   }
 
+  const discountPercent = parseOptionalInt(formData.get("discountPercent"), 1, 100);
+  if (discountPercent === undefined) {
+    return { error: "割引率は1〜100の整数（%）で入力してください。" };
+  }
+
   return {
     value: {
       storeId,
@@ -96,8 +103,27 @@ function parseCouponForm(formData: FormData): { value: CouponInput } | { error: 
       discountedPrice,
       quantityLimit,
       reusableAfterDays,
+      discountPercent,
     },
   };
+}
+
+const DISCOUNT_COLUMN_MISSING =
+  "割引率を保存するには、先にデータベースの設定（db/apply/apply-sales-community.sql）が必要です。割引率を空欄にすれば今すぐ保存できます。";
+
+// discount_percent 는 20261206 마이그레이션으로 추가되는 컬럼이다. 아직 없으면:
+//   · 할인율을 비워 두었으면 그 컬럼 없이 저장(지금처럼 동작)
+//   · 할인율을 입력했으면 저장하지 않고 이유를 알려 준다(입력값을 조용히 버리지 않는다)
+async function writeWithDiscountPercent(
+  discountPercent: number | null,
+  write: (extra: { discount_percent?: number | null }) => PromiseLike<{ error: { code?: string; message: string } | null }>
+): Promise<{ error: string | null }> {
+  const first = await write({ discount_percent: discountPercent });
+  if (!first.error) return { error: null };
+  if (!isMissingColumnError(first.error, "discount_percent")) return { error: first.error.message };
+  if (discountPercent !== null) return { error: DISCOUNT_COLUMN_MISSING };
+  const retry = await write({});
+  return { error: retry.error ? retry.error.message : null };
 }
 
 export async function createCoupon(
@@ -112,7 +138,7 @@ export async function createCoupon(
   // 체크하지 않으면 비공개로 등록한다(DB 기본값은 공개라서 항상 값을 직접 넣는다).
   const isActive = formData.get("isActive") === "on";
 
-  const { error } = await supabaseAdmin.from("coupons").insert({
+  const row = {
     store_id: v.storeId,
     title: v.title,
     discount_info: v.discountInfo,
@@ -125,10 +151,11 @@ export async function createCoupon(
     quantity_limit: v.quantityLimit,
     reusable_after_days: v.reusableAfterDays,
     is_active: isActive,
-  });
+  };
+  const { error } = await writeWithDiscountPercent(v.discountPercent, (extra) => supabaseAdmin.from("coupons").insert({ ...row, ...extra }));
 
   if (error) {
-    return { error: "登録に失敗しました。" };
+    return { error: error === DISCOUNT_COLUMN_MISSING ? DISCOUNT_COLUMN_MISSING : "登録に失敗しました。" };
   }
 
   pretranslate([v.title, v.discountInfo, v.usageCondition]);
@@ -148,9 +175,10 @@ export async function updateCoupon(
   if ("error" in parsed) return { error: parsed.error };
   const v = parsed.value;
 
-  const { error } = await supabaseAdmin
+  const { error } = await writeWithDiscountPercent(v.discountPercent, (extra) => supabaseAdmin
     .from("coupons")
     .update({
+      ...extra,
       store_id: v.storeId,
       title: v.title,
       discount_info: v.discountInfo,
@@ -164,10 +192,10 @@ export async function updateCoupon(
       quantity_limit: v.quantityLimit,
       reusable_after_days: v.reusableAfterDays,
     })
-    .eq("id", couponId);
+    .eq("id", couponId));
 
   if (error) {
-    return { error: "更新に失敗しました。" };
+    return { error: error === DISCOUNT_COLUMN_MISSING ? DISCOUNT_COLUMN_MISSING : "更新に失敗しました。" };
   }
 
   pretranslate([v.title, v.discountInfo, v.usageCondition]);

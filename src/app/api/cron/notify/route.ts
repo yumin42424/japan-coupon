@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { sendLinePush, textMessage } from "@/lib/line-push";
 import { addDaysKST } from "@/lib/date";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://japan-coupon-five.vercel.app";
 const REMINDER_DAYS = 3;
@@ -15,17 +16,22 @@ const REMINDER_DAYS = 3;
 type Counts = { sent: number; failed: number };
 
 async function notifyExpiringCoupons(targetDate: string, dryRun: boolean): Promise<Counts> {
-  const { data: rows } = await supabaseAdmin
-    .from("coupon_events")
-    .select(
-      "user_id, reissue_key, coupons!inner(id, title, valid_to, is_active, is_demo, stores!inner(name, is_active, is_demo)), users!inner(line_user_id)"
-    )
-    .eq("event_type", "issue")
-    .eq("coupons.valid_to", targetDate)
-    .eq("coupons.is_active", true)
-    .eq("coupons.is_demo", false)
-    .eq("coupons.stores.is_active", true)
-    .eq("coupons.stores.is_demo", false);
+  // 1,000행 제한에 걸려 일부 회원만 알림을 받는 일이 없도록 끝까지 나눠 읽는다.
+  const rows = await fetchAllRows("cron expiring coupons", (from, to) =>
+    supabaseAdmin
+      .from("coupon_events")
+      .select(
+        "id, user_id, reissue_key, coupons!inner(id, title, valid_to, is_active, is_demo, stores!inner(name, is_active, is_demo)), users!inner(line_user_id)"
+      )
+      .eq("event_type", "issue")
+      .eq("coupons.valid_to", targetDate)
+      .eq("coupons.is_active", true)
+      .eq("coupons.is_demo", false)
+      .eq("coupons.stores.is_active", true)
+      .eq("coupons.stores.is_demo", false)
+      .order("id")
+      .range(from, to)
+  );
 
   type Row = {
     user_id: string;
@@ -36,7 +42,7 @@ async function notifyExpiringCoupons(targetDate: string, dryRun: boolean): Promi
 
   let sent = 0;
   let failed = 0;
-  for (const row of (rows ?? []) as unknown as Row[]) {
+  for (const row of rows as unknown as Row[]) {
     const lineUserId = row.users?.line_user_id;
     if (!lineUserId || !row.coupons) continue;
 
@@ -68,16 +74,20 @@ async function notifyExpiringCoupons(targetDate: string, dryRun: boolean): Promi
 
 // 여행 임박 안내는 판촉 성격의 메시지라서 마케팅 수신에 동의한 회원에게만 보낸다.
 async function notifyUpcomingTravel(targetDate: string, dryRun: boolean): Promise<Counts> {
-  const { data: users } = await supabaseAdmin
-    .from("users")
-    .select("line_user_id")
-    .eq("travel_date", targetDate)
-    .not("line_user_id", "is", null)
-    .not("marketing_agreed_at", "is", null);
+  const users = await fetchAllRows("cron upcoming travel", (from, to) =>
+    supabaseAdmin
+      .from("users")
+      .select("id, line_user_id")
+      .eq("travel_date", targetDate)
+      .not("line_user_id", "is", null)
+      .not("marketing_agreed_at", "is", null)
+      .order("id")
+      .range(from, to)
+  );
 
   let sent = 0;
   let failed = 0;
-  for (const u of users ?? []) {
+  for (const u of users) {
     if (!u.line_user_id) continue;
     if (dryRun) {
       sent++;

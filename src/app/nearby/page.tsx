@@ -1,6 +1,8 @@
 import { todayKST } from "@/lib/date";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { NearbyList } from "./nearby-list";
+import { RealtimeHotspots } from "./hotspots";
+import { getHotspots } from "@/lib/hotspots-data";
 import { getT } from "@/i18n/server";
 import { translateRows } from "@/i18n/content";
 import { COUPON_TEXT } from "@/i18n/content-fields";
@@ -38,6 +40,8 @@ export default async function NearbyPage() {
     .not("stores.longitude", "is", null);
 
   const coupons = await translateRows((data ?? []) as unknown as NearbyCoupon[], COUPON_TEXT);
+  // 「いま人気のエリア」 첫 화면 값(이후 30초마다 브라우저가 /api/hotspots 로 갱신). 실패해도 페이지는 그대로 보인다.
+  const hotspots = await getHotspots().catch(() => ({ window: "24h" as const, areas: [], stores: [], updatedAt: new Date().toISOString() }));
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-10">
@@ -47,6 +51,8 @@ export default async function NearbyPage() {
       <p className="mt-2 text-body text-muted">
         {t("位置情報を許可すると、近くのクーポンが近い順に表示されます。")}
       </p>
+
+      <RealtimeHotspots initial={hotspots} />
 
       <NearbyList coupons={coupons} />
     </main>

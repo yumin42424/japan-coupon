@@ -29,7 +29,7 @@ export default async function AdminLandingPagesPage() {
         ランディングページ管理
       </h1>
       <p className="mt-2 text-body text-muted">
-        広告ごとに専用ページを作って、流入経路別のCTRを測定できます。
+        広告ごとに専用ページを作ると、そのページから会員登録した人数を流入経路別にダッシュボードで確認できます。
       </p>
 
       <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-card">

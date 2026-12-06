@@ -22,7 +22,7 @@ function check(name, cond, detail = "") {
   else { failed++; results.push(`  FAIL  ${name}  ${detail}`); }
 }
 
-const server = new EmbeddedPostgres({ databaseDir: DATA_DIR, user: "postgres", password: "pw", port: PORT, persistent: false });
+const server = new EmbeddedPostgres({ databaseDir: DATA_DIR, user: "postgres", password: "pw", port: PORT, persistent: false, initdbFlags: ["--locale=C", "--encoding=UTF8"] });
 await server.initialise();
 await server.start();
 await server.createDatabase("kcoupon");

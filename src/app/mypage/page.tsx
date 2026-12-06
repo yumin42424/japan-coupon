@@ -1,4 +1,4 @@
-import { todayKST, addDaysKST } from "@/lib/date";
+import { todayKST, addDaysKST, isBeforeStart } from "@/lib/date";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Heart, Ticket, CheckCircle2, ChevronRight, Pencil, Sparkles, Settings, Coins, MailWarning, TicketCheck, Clock } from "lucide-react";
@@ -6,7 +6,9 @@ import { auth, signOut } from "@/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { CATEGORIES, AREAS, type CategoryValue } from "@/lib/taxonomy";
 import { CATEGORY_ICONS } from "@/lib/taxonomy-icons";
-import { CouponQR } from "@/components/coupon-qr";
+import { CouponQR, QrFullscreenButton } from "@/components/coupon-qr";
+import { AmountTable } from "@/components/amount-table";
+import { fetchMyUseAmounts } from "@/lib/sales";
 import { resendVerificationEmail } from "./verify-actions";
 import { POINT_UI_VISIBLE } from "@/lib/point-policy";
 import { getStaffStoreIds } from "@/lib/staff";
@@ -23,8 +25,11 @@ type CouponEventItem = {
     title: string;
     discount_info: string | null;
     valid_to: string;
+    // GETしたクーポン一覧でだけ読む値(利用開始日・掲載状態)
+    valid_from?: string | null;
+    is_active?: boolean;
     usage_condition: string | null;
-    stores: { name: string; category: string } | null;
+    stores: { name: string; category: string; is_active?: boolean } | null;
   } | null;
 };
 
@@ -42,7 +47,7 @@ export default async function MyPage({
   const userId = session.user.id;
   const today = todayKST();
 
-  const [profileRes, categoriesRes, areasRes, favoritedRes, issuedRes, usedRes, allCouponsRes, pointsRes, staffStoreIds] =
+  const [profileRes, categoriesRes, areasRes, favoritedRes, issuedRes, usedRes, allCouponsRes, pointsRes, staffStoreIds, useAmounts] =
     await Promise.all([
       supabaseAdmin
         .from("users")
@@ -59,7 +64,7 @@ export default async function MyPage({
         .order("created_at", { ascending: false }),
       supabaseAdmin
         .from("coupon_events")
-        .select("id, created_at, reissue_key, coupons(id, title, discount_info, valid_to, usage_condition, stores(name, category))")
+        .select("id, created_at, reissue_key, coupons(id, title, discount_info, valid_from, valid_to, is_active, usage_condition, stores(name, category, is_active))")
         .eq("user_id", userId)
         .eq("event_type", "issue")
         .order("created_at", { ascending: false }),
@@ -79,6 +84,7 @@ export default async function MyPage({
         .gte("valid_to", today),
       supabaseAdmin.from("point_events").select("points").eq("user_id", userId),
       getStaffStoreIds(userId),
+      fetchMyUseAmounts(userId),
     ]);
 
   const profile = profileRes.data;
@@ -299,7 +305,7 @@ export default async function MyPage({
         usedCycleKeys={usedCycleKeys}
         today={today}
       />
-      <CouponListSection icon={CheckCircle2} titleJa={t("使用済みクーポン")} items={used} />
+      <CouponListSection icon={CheckCircle2} titleJa={t("使用済みクーポン")} items={used} useAmounts={useAmounts} />
     </main>
   );
 }
@@ -310,12 +316,15 @@ async function CouponListSection({
   items,
   usedCycleKeys,
   today,
+  useAmounts,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   titleJa: string;
   items: CouponEventItem[];
   usedCycleKeys?: Set<string>;
   today?: string;
+  // 使用済み一覧だけ: お店で入力された金額（割引前・割引・お支払い）
+  useAmounts?: Map<string, { bill: number; discount: number; paid: number }>;
 }) {
   const t = await getT();
   return (
@@ -335,6 +344,9 @@ async function CouponListSection({
             if (!coupon) return null;
             const isUsed = usedCycleKeys?.has(`${coupon.id}::${item.reissue_key ?? "0"}`);
             const isExpired = !isUsed && !!today && coupon.valid_to < today;
+            // 掲載停止中のクーポン・店舗は店頭で処理できない(サーバーが断る)ので、QRを出さずにそう伝える
+            const isPaused = !isUsed && !isExpired && (coupon.is_active === false || coupon.stores?.is_active === false);
+            const notStartedFrom = !!today && isBeforeStart(coupon.valid_from, today) ? coupon.valid_from : null;
             const CategoryIcon = coupon.stores?.category
               ? CATEGORY_ICONS[coupon.stores.category as CategoryValue]
               : null;
@@ -359,6 +371,14 @@ async function CouponListSection({
                     </span>
                     <ChevronRight className="h-5 w-5 shrink-0 text-muted" />
                   </Link>
+                  {(() => {
+                    const a = useAmounts?.get(`${coupon.id}::${item.reissue_key ?? "0"}`);
+                    return a ? (
+                      <div className="mt-3 border-t border-border pt-3">
+                        <AmountTable bill={a.bill} discount={a.discount} paid={a.paid} percent={null} />
+                      </div>
+                    ) : null;
+                  })()}
                   {usedCycleKeys && (
                     <div className="mt-3 border-t border-border pt-3">
                       {isUsed ? (
@@ -370,11 +390,21 @@ async function CouponListSection({
                         <p className="inline-flex items-center gap-1.5 rounded-full bg-border px-2.5 py-1 text-caption font-medium text-muted">
                           {t("期限切れ")}
                         </p>
+                      ) : isPaused ? (
+                        <p className="inline-flex items-center gap-1.5 rounded-full bg-border px-2.5 py-1 text-caption font-medium text-muted">
+                          {t("現在ご利用いただけません")}
+                        </p>
                       ) : item.id ? (
                         <div>
-                          <p className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-caption font-medium text-primary">
-                            {t("利用可能")}
-                          </p>
+                          {notStartedFrom ? (
+                            <p className="inline-flex items-center gap-1.5 rounded-full bg-border px-2.5 py-1 text-caption font-medium text-foreground">
+                              {t("このクーポンは{date}から利用できます。", { date: notStartedFrom })}
+                            </p>
+                          ) : (
+                            <p className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-caption font-medium text-primary">
+                              {t("利用可能")}
+                            </p>
+                          )}
                           <p className="mt-2 text-caption text-muted">
                             {t("店舗でこのQRコード（またはコード）を提示してください")}
                           </p>
@@ -384,6 +414,7 @@ async function CouponListSection({
                               {item.id}
                             </p>
                           </div>
+                          <QrFullscreenButton code={item.id} storeName={coupon.stores?.name} title={coupon.title} />
                           <p className="mt-1.5 text-label text-muted">
                             {t("※電波が届きにくい場所に備えて、QRコードとコードをスクリーンショットで保存しておくと安心です。")}
                           </p>

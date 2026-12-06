@@ -9,7 +9,8 @@ import { SIGNUPS_ENABLED } from "@/lib/feature-flags";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 import { createAuthToken } from "@/lib/auth-tokens";
 import { sendEmail } from "@/lib/email";
-import { signupSchema } from "@/lib/signup-schema";
+import { signupSchema, normalizeAcquisitionSource } from "@/lib/signup-schema";
+import { isAdminEmail } from "@/lib/admin";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://japan-coupon-five.vercel.app";
 
@@ -100,6 +101,9 @@ async function recordOAuthConsent(formData: FormData) {
   if (formData.get("agreeMarketing") === "on") {
     store.set("oauth_consent_marketing", "1", cookieOptions);
   }
+  // 광고 전용 페이지에서 온 경우 유입 경로를 함께 들고 간다(이메일 가입과 같은 기준으로 집계되게).
+  const source = normalizeAcquisitionSource(formData.get("acquisitionSource"));
+  if (source) store.set("oauth_source", source, cookieOptions);
 }
 
 export async function signupWithLine(formData: FormData) {
@@ -171,7 +175,10 @@ export async function signup(
     .eq("email", email)
     .maybeSingle();
 
-  if (existing) {
+  // 관리자 권한은 users.email이 ADMIN_EMAILS에 있는지로 정해진다(lib/admin.ts). 운영에서는 확인 메일이 나가지 않으므로,
+  // 관리자 주소로 아직 계정이 없을 때 남이 그 주소로 먼저 가입해 관리자가 되는 일을 막는다.
+  // (관리자 계정은 이미 있으므로 응답은 "이미 가입된 주소"와 똑같이 둔다. 새 관리자는 Google 로그인으로 만든다.)
+  if (existing || isAdminEmail(email)) {
     return { error: "既に登録されているメールアドレスです。" };
   }
 

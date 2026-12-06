@@ -23,7 +23,7 @@ let passed = 0, failed = 0;
 const results = [];
 const check = (name, cond, detail = "") => { if (cond) { passed++; results.push(`  PASS  ${name}`); } else { failed++; results.push(`  FAIL  ${name}  ${detail}`); } };
 
-const server = new EmbeddedPostgres({ databaseDir: DATA_DIR, user: "postgres", password: "pw", port: PORT, persistent: false });
+const server = new EmbeddedPostgres({ databaseDir: DATA_DIR, user: "postgres", password: "pw", port: PORT, persistent: false, initdbFlags: ["--locale=C", "--encoding=UTF8"] });
 await server.initialise(); await server.start(); await server.createDatabase("kcoupon");
 const conn = () => new pg.Client({ host: "localhost", port: PORT, user: "postgres", password: "pw", database: "kcoupon" });
 const admin = conn(); await admin.connect();
