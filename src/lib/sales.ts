@@ -2,7 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { isMissingColumnError } from "@/lib/audit";
 import { fetchAllRows } from "@/lib/fetch-all";
-import { normalizePercent, type SalesRow } from "@/lib/redemption";
+import { dayKST, monthKST, normalizePercent, type SalesRow } from "@/lib/redemption";
 
 // 결제 금액 기록용 컬럼(coupons.discount_percent, coupon_events.bill_amount 등)은
 // db/migrations/20261206_sales_and_community.sql 로 추가된다. 운영 DB에 아직 없으면 화면이 멈추지 않고
@@ -123,4 +123,15 @@ export async function insertUseEvent(
     return { error, droppedAmounts, droppedAudit };
   }
   return { error: { message: "insert retries exhausted" }, droppedAmounts, droppedAudit };
+}
+
+// 매장 「売上」 화면에 쓰는 기간 경계(한국 시간). 화면 렌더링 안에서 현재 시각을 직접 읽지 않도록 여기서 계산한다.
+export function salesWindows(now = Date.now()) {
+  const nowIso = new Date(now).toISOString();
+  return {
+    since: new Date(now - 35 * 24 * 60 * 60 * 1000).toISOString(),
+    today: dayKST(nowIso),
+    thisMonth: monthKST(nowIso),
+    dailyFrom: dayKST(new Date(now - 14 * 24 * 60 * 60 * 1000).toISOString()),
+  };
 }

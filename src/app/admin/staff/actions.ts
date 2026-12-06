@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdmin, requireAdminUser } from "@/lib/admin";
+import { inviteUrlFor } from "@/lib/store-import-server";
 
 export type StaffFormState = { error?: string; ok?: string };
 
@@ -68,4 +69,18 @@ export async function removeStaff(userId: string, storeId: string) {
     Sentry.captureException(new Error(`staff remove failed (${error.code ?? "no-code"})`));
   }
   revalidatePath("/admin/staff");
+}
+
+export type InviteState = { error?: string; url?: string; expiresAt?: string; storeName?: string };
+
+// 매장 직원 초대 링크(48시간). 매장 담당자가 이 링크로 가입·로그인하면 그 매장 직원으로 연결된다(/staff/join).
+export async function createInviteLink(_prev: InviteState, formData: FormData): Promise<InviteState> {
+  await requireAdmin();
+  const storeId = String(formData.get("storeId") ?? "");
+  if (!UUID_RE.test(storeId)) return { error: "店舗を選択してください。" };
+  const { data: store } = await supabaseAdmin.from("stores").select("id, name").eq("id", storeId).maybeSingle();
+  if (!store) return { error: "店舗が見つかりません。" };
+  if (!process.env.AUTH_SECRET) return { error: "招待リンクを作れません（AUTH_SECRET 未設定）。" };
+  const { url, expiresAt } = inviteUrlFor(store.id);
+  return { url, expiresAt, storeName: store.name };
 }

@@ -78,3 +78,21 @@ export function summarizeSales(rows: SalesRow[]): StoreSales[] {
 export function monthKST(iso: string): string {
   return new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7);
 }
+
+// "2026-12-06" 처럼 한국 시간 기준 날짜(YYYY-MM-DD). 매출의 날짜별 집계에 쓴다.
+export function dayKST(iso: string): string {
+  return new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+// 날짜별(한국 시간) 건수·결제액 합계. 최근 날짜가 먼저.
+export function dailySales(rows: { createdAt: string; paid: number | null }[]): { day: string; uses: number; paid: number }[] {
+  const map = new Map<string, { day: string; uses: number; paid: number }>();
+  for (const r of rows) {
+    const day = dayKST(r.createdAt);
+    const d = map.get(day) ?? { day, uses: 0, paid: 0 };
+    d.uses += 1;
+    d.paid += typeof r.paid === "number" ? r.paid : 0;
+    map.set(day, d);
+  }
+  return [...map.values()].sort((a, b) => b.day.localeCompare(a.day));
+}

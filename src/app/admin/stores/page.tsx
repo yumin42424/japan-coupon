@@ -26,9 +26,17 @@ export default async function AdminStoresPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">
-        店舗管理
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-h1 font-display tracking-tight">
+          店舗管理
+        </h1>
+        <Link
+          href="/admin/stores/import"
+          className="btn-glossy rounded-lg px-4 py-2 text-caption font-bold text-primary-foreground transition hover:brightness-105"
+        >
+          매장 일괄 등록（一括登録）
+        </Link>
+      </div>
 
       <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-card">
         <h2 className="text-h3">

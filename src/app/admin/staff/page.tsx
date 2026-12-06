@@ -2,6 +2,7 @@ import { AlertCircle } from "lucide-react";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdminPage } from "@/lib/admin";
 import { StaffForm } from "./staff-form";
+import { InviteForm } from "./invite-form";
 import { DeleteStaffButton } from "./delete-staff-button";
 
 type StaffLink = { user_id: string; store_id: string; created_at: string };
@@ -51,6 +52,15 @@ export default async function AdminStaffPage() {
 
       {!tableMissing && !loadFailed && (
         <>
+          <section className="mt-6 rounded-2xl border border-primary/30 bg-card p-5 shadow-card">
+            <h2 className="text-h3">招待リンクで追加（おすすめ）</h2>
+            <p className="mt-1 text-caption text-muted">
+              店舗を選んでリンクを作り、店舗の担当者に送ってください（48時間有効）。担当者がリンクを開いて会員登録・ログインすると、
+              その店舗のスタッフとして自動で登録されます。1店舗あたり最大10人まで。
+            </p>
+            <InviteForm stores={stores.map((s) => ({ id: s.id, name: s.is_active ? s.name : `${s.name}（非公開）` }))} />
+          </section>
+
           <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-card">
             <h2 className="text-h3">スタッフを追加</h2>
             <StaffForm stores={stores.map((s) => ({ id: s.id, name: s.is_active ? s.name : `${s.name}（非公開）` }))} />
