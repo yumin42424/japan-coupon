@@ -334,6 +334,8 @@ export default async function CouponDetailPage({
             </p>
             <h1 className="mt-0.5 break-words text-h1 text-white">{store.name}</h1>
           </div>
+          {/* 매장 사진 기능이 생기기 전까지는 모든 매장이 카테고리 사진을 쓴다 — 그 매장의 실제 사진으로 오해하지 않게 표시 */}
+          {CATEGORY_IMAGES[store.category] && <span className="shrink-0 text-label text-white/75">{t("写真はイメージです")}</span>}
         </div>
       </div>
 

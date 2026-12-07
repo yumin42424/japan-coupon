@@ -555,6 +555,7 @@ const vi: Messages = {
   "スパム・広告": "Spam, quảng cáo",
   "不適切な内容": "Nội dung không phù hợp",
   "個人情報の掲載": "Đăng thông tin cá nhân",
+  "写真はイメージです": "Ảnh chỉ mang tính minh họa",
 };
 
 export default vi;

@@ -555,6 +555,7 @@ const id: Messages = {
   "スパム・広告": "Spam/iklan",
   "不適切な内容": "Konten tidak pantas",
   "個人情報の掲載": "Memuat data pribadi",
+  "写真はイメージです": "Foto hanya ilustrasi",
 };
 
 export default id;

@@ -69,6 +69,8 @@ export function CouponCard({
           />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-black/0 to-black/0" />
+        {/* 카테고리 사진(그 매장의 실제 사진이 아님)이라는 표시 */}
+        {image && <span className="absolute bottom-1.5 right-2 text-label text-white/80">{t("写真はイメージです")}</span>}
         {(urgent || memberOnly || stock) && (
           <div className="absolute right-2.5 top-2.5 flex flex-col items-end gap-1">
             {urgent && daysLeft != null && (

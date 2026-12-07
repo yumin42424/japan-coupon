@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
 import { useT } from "@/i18n/client";
+import { OpenInBrowserLink, useInAppBrowser } from "@/components/in-app-google-guard";
 
 // 카메라로 쿠폰 QR을 읽는다. 브라우저에 QR 인식 기능(BarcodeDetector: Android Chrome 등)이 있으면 그것을 쓰고,
 // 없으면(아이폰 Safari, Windows PC 등) jsQR 로 영상 프레임을 직접 읽는다. jsQR 은 이 버튼을 눌렀을 때만 내려받는다.
@@ -48,6 +49,7 @@ async function createDetector(): Promise<Detect> {
 
 export function QrScanner({ onScan }: { onScan: (value: string) => void }) {
   const t = useT();
+  const inApp = useInAppBrowser();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -138,7 +140,15 @@ export function QrScanner({ onScan }: { onScan: (value: string) => void }) {
             <X className="h-5 w-5" />
           </button>
           {error ? (
-            <p className="text-body text-white">{t(error)}</p>
+            <div className="text-center text-body text-white">
+              <p>{t(error)}</p>
+              {/* 카카오톡·LINE 안 브라우저는 카메라를 막는 경우가 있다 — 기본 브라우저로 다시 열 수 있게 */}
+              {(inApp === "line" || inApp === "kakao") && (
+                <div className="mt-3 rounded-lg bg-white px-4 py-3 text-caption">
+                  <OpenInBrowserLink kind={inApp} />
+                </div>
+              )}
+            </div>
           ) : (
             <>
               <video ref={videoRef} muted playsInline autoPlay className="w-full max-w-sm rounded-2xl" />

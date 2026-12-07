@@ -50,3 +50,43 @@ test("redeem lookup reads the buyer's nickname separately and reports query erro
   assert.match(src, /from\("users"\)\.select\("nickname"\)\.eq\("id", issue\.user_id\)/);
   assert.match(src, /redeem lookup failed/);
 });
+
+// ── 매장 직원은 초대 링크를 대개 카카오톡으로 받는다 ──────────────────────────────
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { detectInAppBrowser, openInBrowserHref } = require("../.test-build/in-app-browser.js");
+
+test("KakaoTalk's in-app browser is recognised on iPhone and Android", () => {
+  const kakaoIos =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.9.0";
+  const kakaoAndroid =
+    "Mozilla/5.0 (Linux; Android 14; SM-S918N Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 KAKAOTALK 10.9.0";
+  assert.equal(detectInAppBrowser(kakaoIos), "kakao");
+  assert.equal(detectInAppBrowser(kakaoAndroid), "kakao");
+});
+
+test("open-in-browser link: LINE adds openExternalBrowser=1, KakaoTalk uses its openExternal scheme, others have none", () => {
+  const page = "https://japan-coupon-five.vercel.app/staff/join?token=a.b.c";
+  assert.equal(openInBrowserHref("line", page), page + "&openExternalBrowser=1");
+  assert.equal(openInBrowserHref("kakao", page), "kakaotalk://web/openExternal?url=" + encodeURIComponent(page));
+  assert.equal(openInBrowserHref("webview", page), null);
+  assert.equal(openInBrowserHref(null, page), null);
+});
+
+test("the QR scanner offers the open-in-browser link when the camera fails inside LINE or KakaoTalk", () => {
+  const src = readFileSync("src/components/qr-scanner.tsx", "utf8");
+  assert.match(src, /useInAppBrowser\(\)/);
+  assert.match(src, /inApp === "line" \|\| inApp === "kakao"/);
+  assert.match(src, /<OpenInBrowserLink kind=\{inApp\} \/>/);
+});
+
+test("category photos are labelled as illustrations on coupon cards and the coupon page", () => {
+  for (const file of ["src/components/coupon-card.tsx", "src/app/coupons/[id]/page.tsx"]) {
+    assert.match(readFileSync(file, "utf8"), /t\("写真はイメージです"\)/, file);
+  }
+});
+
+test("Vercel functions run in Tokyo, next to the Supabase database", () => {
+  const config = JSON.parse(readFileSync("vercel.json", "utf8"));
+  assert.deepEqual(config.regions, ["hnd1"]);
+});

@@ -555,6 +555,7 @@ const en: Messages = {
   "スパム・広告": "Spam or advertising",
   "不適切な内容": "Inappropriate content",
   "個人情報の掲載": "Personal information posted",
+  "写真はイメージです": "Photo for illustration only",
 };
 
 export default en;
