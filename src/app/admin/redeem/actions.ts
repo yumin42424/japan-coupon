@@ -38,7 +38,6 @@ type IssueRow = {
   user_id: string | null;
   reissue_key: string;
   coupons: { title: string; store_id: string | null; valid_from: string | null; valid_to: string; is_active: boolean; stores: { name: string; is_active: boolean } | null } | null;
-  users: { nickname: string } | null;
 };
 
 let warnedMissingAmountColumns = false;
@@ -203,12 +202,19 @@ async function lookupRedeem(processedBy: string, actor: RedeemActor, code: strin
   if (!code) return { step: "input" };
   if (!UUID_RE.test(code)) return { step: "invalid" };
 
-  const { data: issueRow } = await supabaseAdmin
+  // coupon_events 는 users 를 두 번 참조한다(user_id = 손님, redeemed_by = 처리한 사람). 여기서 users(...) 를
+  // 끼워 읽으면 PostgREST 가 어느 쪽인지 몰라 조회 자체가 실패하고(PGRST201) 모든 코드가 「見つかりません」이 된다.
+  // 그래서 닉네임은 아래에서 따로 읽는다(tests/pilot-1207.test.mjs 가 이 실수를 다시 막는다).
+  const { data: issueRow, error: issueError } = await supabaseAdmin
     .from("coupon_events")
-    .select("id, coupon_id, user_id, reissue_key, coupons(title, store_id, valid_from, valid_to, is_active, stores(name, is_active)), users(nickname)")
+    .select("id, coupon_id, user_id, reissue_key, coupons(title, store_id, valid_from, valid_to, is_active, stores(name, is_active))")
     .eq("id", code)
     .eq("event_type", "issue")
     .maybeSingle();
+  if (issueError) {
+    // "코드 없음"과 구분할 수 있게 남긴다 — 조회 실패를 손님 코드 문제로 보이게 하지 않는다.
+    Sentry.captureException(new Error(`redeem lookup failed (${issueError.code ?? "no-code"})`), { tags: { area: "redeem" } });
+  }
 
   const issue = issueRow as unknown as IssueRow | null;
   if (!issue || !issue.user_id) return { step: "invalid" };
@@ -239,15 +245,20 @@ async function lookupRedeem(processedBy: string, actor: RedeemActor, code: strin
 
   if (useRow) return { step: "used" };
 
+  const [discountPercent, { data: buyer }] = await Promise.all([
+    getCouponDiscountPercent(issue.coupon_id),
+    supabaseAdmin.from("users").select("nickname").eq("id", issue.user_id).maybeSingle(),
+  ]);
+
   return {
     step: "found",
-    discountPercent: await getCouponDiscountPercent(issue.coupon_id),
+    discountPercent,
     issueEventId: issue.id,
     couponId: issue.coupon_id,
     userId: issue.user_id,
     reissueKey: issue.reissue_key,
     storeName: issue.coupons?.stores?.name,
     couponTitle: issue.coupons?.title,
-    nickname: issue.users?.nickname,
+    nickname: (buyer as { nickname: string | null } | null)?.nickname ?? undefined,
   };
 }
