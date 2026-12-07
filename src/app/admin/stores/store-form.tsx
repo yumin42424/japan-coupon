@@ -146,6 +146,16 @@ export function StoreForm() {
         </span>
       </label>
 
+      <label className="flex items-start gap-2 text-body font-medium">
+        <input type="checkbox" name="skipNotice" className="mt-1.5" />
+        <span>
+          公開時にLINE通知を送らない
+          <span className="block text-caption font-normal text-muted">
+            テスト用の店舗や、情報を直して再公開するときなど、関心エリアの会員への「新しいお店」通知を送りたくない場合にチェックします。
+          </span>
+        </span>
+      </label>
+
       {state.saved && !pending && (
         <p className="flex items-center gap-1.5 text-body text-success" role="status">
           <CheckCircle2 className="h-4 w-4 shrink-0" />

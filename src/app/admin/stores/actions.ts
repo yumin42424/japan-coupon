@@ -129,6 +129,8 @@ export async function createStore(
   const popularWithJapanese = formData.get("popularWithJapanese") === "on";
   // 체크하지 않으면 비공개로 등록한다(DB 기본값은 공개라서 항상 값을 직접 넣는다).
   const isActive = formData.get("isActive") === "on";
+  // 「公開時にLINE通知を送らない」: 시범 매장·재공개 등 알림을 보내고 싶지 않을 때
+  const skipNotice = formData.get("skipNotice") === "on";
   const address = (formData.get("address") as string)?.trim();
   const businessHours = (formData.get("businessHours") as string)?.trim();
   const reservationInfo = (formData.get("reservationInfo") as string)?.trim();
@@ -166,7 +168,7 @@ export async function createStore(
     return { error: "登録に失敗しました。" };
   }
 
-  if (shouldAnnounceStore({ wasPublic: false, isPublic: isActive, isDemo: false, hasCustomerActivity: false })) {
+  if (shouldAnnounceStore({ wasPublic: false, isPublic: isActive, isDemo: false, hasCustomerActivity: false, skipNotice })) {
     await notifyInterestedUsersOfNewStore(area, name);
   }
 
@@ -189,6 +191,8 @@ export async function updateStore(
   const lineAvailable = formData.get("lineAvailable") === "on";
   const popularWithJapanese = formData.get("popularWithJapanese") === "on";
   const isActive = formData.get("isActive") === "on";
+  // 「公開時にLINE通知を送らない」: 시범 매장·재공개 등 알림을 보내고 싶지 않을 때
+  const skipNotice = formData.get("skipNotice") === "on";
   const address = (formData.get("address") as string)?.trim();
   const businessHours = (formData.get("businessHours") as string)?.trim();
   const reservationInfo = (formData.get("reservationInfo") as string)?.trim();
@@ -239,9 +243,9 @@ export async function updateStore(
   // 저장 전 상태를 못 읽었으면(before 없음) 이미 공개였던 것으로 보고 알리지 않는다.
   const wasPublic = before ? before.is_active : true;
   const isDemo = before?.is_demo ?? false;
-  if (!wasPublic && isActive && !isDemo) {
+  if (!wasPublic && isActive && !isDemo && !skipNotice) {
     const hasCustomerActivity = await storeHasCustomerActivity(storeId);
-    if (shouldAnnounceStore({ wasPublic, isPublic: isActive, isDemo, hasCustomerActivity })) {
+    if (shouldAnnounceStore({ wasPublic, isPublic: isActive, isDemo, hasCustomerActivity, skipNotice })) {
       await notifyInterestedUsersOfNewStore(area, name);
     }
   }

@@ -30,3 +30,8 @@ test("잠시 내렸다가 다시 공개할 때 손님 이용 기록이 있으면
 test("DEMO 매장은 공개 상태여도 알리지 않는다", () => {
   assert.equal(shouldAnnounceStore({ ...base, isDemo: true }), false);
 });
+
+test("store announcement: the admin can choose not to send it (test stores, re-publishing)", () => {
+  assert.equal(shouldAnnounceStore({ wasPublic: false, isPublic: true, isDemo: false, hasCustomerActivity: false, skipNotice: true }), false);
+  assert.equal(shouldAnnounceStore({ wasPublic: false, isPublic: true, isDemo: false, hasCustomerActivity: false, skipNotice: false }), true);
+});
