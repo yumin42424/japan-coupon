@@ -33,11 +33,11 @@ export const IMAGE_CREDITS: readonly ImageCredit[] = [
   {
     "slug": "medical",
     "usage": "美容医療・クリニック（カテゴリ画像）",
-    "title": "Lark Dermatology 4442",
-    "author": "Chris Light",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lark_Dermatology_4442.jpg"
+    "title": "Bright and modern beauty treatment room",
+    "author": "Shixart1985",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bright_and_modern_beauty_treatment_room.jpg"
   },
   {
     "slug": "shopping",
