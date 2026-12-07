@@ -1,6 +1,15 @@
+import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
 
 const LINE_URL = "https://line.me/R/ti/p/@490gzucs";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("お問い合わせ"),
+    description: t("ご不明な点は、LINE公式アカウント（@490gzucs）よりお気軽にお問い合わせください。担当者が確認次第、順次ご返信いたします。"),
+  };
+}
 
 export default async function SupportPage() {
   const t = await getT();

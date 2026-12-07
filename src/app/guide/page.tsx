@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getT } from "@/i18n/server";
 
@@ -37,6 +38,14 @@ const NOTES = [
     desc: "割引の内容・対象・有効期限を、お店に行く前にクーポンページで確認できます。",
   },
 ];
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("初めての方へ"),
+    description: t("K-Coupon Japanの使い方は、次の5つの手順です。"),
+  };
+}
 
 export default async function GuidePage() {
   const t = await getT();

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -29,6 +30,16 @@ type StoredPost = {
   photo_urls?: string[] | null;
   users: { nickname: string } | null;
 };
+
+// 탭 제목·검색 결과·공유 미리보기에 글 제목과 본문 앞부분을 쓴다(본문과 같은 번역 캐시를 쓴다).
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  if (!UUID_RE.test(id)) return {};
+  const { data } = await supabaseAdmin.from("posts").select("title, body").eq("id", id).maybeSingle();
+  if (!data) return {};
+  const post = await translateRow(data as { title: string; body: string }, POST_TEXT);
+  return { title: post.title, description: post.body.replace(/\s+/g, " ").trim().slice(0, 120) };
+}
 
 export default async function PostDetailPage({
   params,

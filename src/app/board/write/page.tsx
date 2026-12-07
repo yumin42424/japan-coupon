@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PostForm } from "./post-form";
 import { getT } from "@/i18n/server";
 import { isBoardCategory } from "@/lib/board-categories";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("投稿する"), robots: { index: false, follow: false } };
+}
 
 export default async function WritePostPage({
   searchParams,

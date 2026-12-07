@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { todayKST } from "@/lib/date";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { NearbyList } from "./nearby-list";
@@ -21,6 +22,14 @@ export type NearbyCoupon = {
     longitude: number;
   };
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("現在地から探す"),
+    description: t("位置情報を許可すると、近くのクーポンが近い順に表示されます。"),
+  };
+}
 
 export default async function NearbyPage() {
   const t = await getT();

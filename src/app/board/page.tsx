@@ -8,6 +8,15 @@ import { getT } from "@/i18n/server";
 import { translateRows } from "@/i18n/content";
 import { fetchCommentCounts, fetchVoteCounts, selectPosts } from "@/lib/community";
 import { isBestPost, parsePostSort, sortPosts } from "@/lib/community-rules";
+import type { Metadata } from "next";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("韓国旅行コミュニティ"),
+    description: t("旅の自慢や、韓国旅行の質問をみんなでシェアしましょう。"),
+  };
+}
 
 type PostRow = {
   id: string;
