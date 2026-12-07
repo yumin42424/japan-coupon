@@ -222,6 +222,8 @@ function isTranslatedSurface(file) {
     "src/lib/admin.ts",
     // 관리자 매장 일괄 등록의 입력 해석기(일본어 항목명·업종 별칭, 관리자가 공개 전에 고치는 쿠폰 초안 문구)
     "src/lib/store-import.ts",
+    // 홈 화면 추가용 웹 앱 정보(언어별로 바뀌지 않는 고정 메타데이터, 기본 언어인 일본어)
+    "src/app/manifest.ts",
     "src/lib/image-credits.ts",
     "src/auth.ts",
     "src/components/ja-ko.tsx",

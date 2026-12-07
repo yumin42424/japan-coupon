@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronRight, PenSquare, ThumbsUp, MessageCircle, Image as ImageIcon, Award } from "lucide-react";
+import { ChevronRight, PenSquare, ThumbsUp, MessageCircle, Image as ImageIcon, Award, Search } from "lucide-react";
+import { sanitizeKeyword } from "@/lib/coupon-list";
 import { auth } from "@/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { BOARD_CATEGORIES, isBoardCategory } from "@/lib/board-categories";
@@ -24,22 +25,26 @@ const POPULAR_POOL = 200;
 export default async function BoardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; sort?: string }>;
+  searchParams: Promise<{ category?: string; sort?: string; q?: string }>;
 }) {
   const t = await getT();
   const session = await auth();
-  const { category: categoryParam, sort: sortParam } = await searchParams;
+  const { category: categoryParam, sort: sortParam, q: rawQuery } = await searchParams;
+  // 검색어: 제목·본문(원문) 부분 일치. PostgREST 필터 문법 기호는 빼고 쓴다(lib/coupon-list.ts 와 같은 규칙).
+  const query = rawQuery?.trim().slice(0, 50) || "";
+  const keyword = sanitizeKeyword(query);
   const activeCategory = isBoardCategory(categoryParam) ? categoryParam : undefined;
   const sort = parsePostSort(sortParam);
 
   const { data } = await selectPosts<PostRow[]>("id, title, category, created_at, users(nickname)", (cols) => {
-    let query = supabaseAdmin
+    let q = supabaseAdmin
       .from("posts")
       .select(cols)
       .order("created_at", { ascending: false })
       .limit(sort === "popular" ? POPULAR_POOL : LIST_SIZE);
-    if (activeCategory) query = query.eq("category", activeCategory);
-    return query;
+    if (activeCategory) q = q.eq("category", activeCategory);
+    if (keyword) q = q.or(`title.ilike.%${keyword}%,body.ilike.%${keyword}%`);
+    return q;
   });
   const rows = data ?? [];
   const ids = rows.map((p) => p.id);
@@ -54,9 +59,18 @@ export default async function BoardPage({
     const s = "sort" in next ? next.sort : sort;
     if (c) params.set("category", c);
     if (s && s !== "new") params.set("sort", s);
+    if (query) params.set("q", query);
     const qs = params.toString();
     return qs ? `/board?${qs}` : "/board";
   };
+  // 검색어만 빼고 카테고리·정렬은 유지
+  const clearSearchHref = (() => {
+    const params = new URLSearchParams();
+    if (activeCategory) params.set("category", activeCategory);
+    if (sort !== "new") params.set("sort", sort);
+    const qs = params.toString();
+    return qs ? `/board?${qs}` : "/board";
+  })();
   const chip = (active: boolean) =>
     `rounded-lg px-3 py-1.5 text-caption font-medium transition ${
       active
@@ -87,6 +101,37 @@ export default async function BoardPage({
       </div>
       <p className="mt-2 text-body text-muted">{t("旅の自慢や、韓国旅行の質問をみんなでシェアしましょう。")}</p>
 
+      <form action="/board" method="get" role="search" className="mt-4 flex gap-2">
+        {activeCategory && <input type="hidden" name="category" value={activeCategory} />}
+        {sort !== "new" && <input type="hidden" name="sort" value={sort} />}
+        <label className="sr-only" htmlFor="board-search">
+          {t("投稿を検索")}
+        </label>
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <input
+            id="board-search"
+            type="search"
+            name="q"
+            defaultValue={query}
+            maxLength={50}
+            placeholder={t("投稿を検索")}
+            className="w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-body outline-none focus:border-primary"
+          />
+        </div>
+        <button type="submit" className="rounded-lg border border-border bg-card px-4 py-2 text-body font-bold transition hover:border-primary/40">
+          {t("検索")}
+        </button>
+      </form>
+      {query && (
+        <p className="mt-2 text-caption text-muted">
+          {t("「{q}」の検索結果：{n}件", { q: query, n: posts.length })}{" "}
+          <Link href={clearSearchHref} className="underline underline-offset-4">
+            {t("検索をやめる")}
+          </Link>
+        </p>
+      )}
+
       <div className="mt-5 flex flex-wrap gap-1.5">
         <Link href={hrefFor({ category: undefined })} className={chip(!activeCategory)}>
           {t("すべて")}
@@ -112,7 +157,7 @@ export default async function BoardPage({
 
       {posts.length === 0 && (
         <p className="mt-6 border-y border-border py-8 text-body text-muted">
-          {t("まだ投稿がありません。韓国旅行で気になることを、最初に質問してみませんか。")}
+          {query ? t("該当する投稿がありません。") : t("まだ投稿がありません。韓国旅行で気になることを、最初に質問してみませんか。")}
         </p>
       )}
       <ul className="mt-6 flex flex-col gap-2">

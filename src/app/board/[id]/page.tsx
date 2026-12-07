@@ -11,10 +11,11 @@ import { getT } from "@/i18n/server";
 import { translateRow, translateRows } from "@/i18n/content";
 import { POST_TEXT } from "@/i18n/content-fields";
 import { AutoTranslatedNote } from "@/components/auto-translated-note";
-import { fetchComments, fetchMyVote, fetchVoteCounts, selectPosts } from "@/lib/community";
+import { fetchComments, fetchMyReportKeys, fetchMyVote, fetchVoteCounts, reportsReady, selectPosts } from "@/lib/community";
 import { isBestPost } from "@/lib/community-rules";
 import { formatDateTimeKST } from "@/lib/date";
 import { CommentForm } from "./comment-form";
+import { ReportButton } from "./report-button";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,6 +55,9 @@ export default async function PostDetailPage({
   ]);
   const votes = counts.get(id) ?? { up: 0, down: 0 };
   const comments = await translateRows(storedComments, ["body"]);
+  // 신고(20261207 테이블이 있을 때만 버튼을 보인다). 로그인한 회원이 이미 신고한 대상은 「通報済み」로.
+  const canReport = !!userId && (await reportsReady());
+  const myReports = canReport ? await fetchMyReportKeys(userId!, [id, ...comments.map((c) => c.id)]) : new Set<string>();
 
   const category = BOARD_CATEGORIES.find((c) => c.value === post.category);
   const canDelete = userId === post.user_id || isAdmin;
@@ -116,6 +120,11 @@ export default async function PostDetailPage({
           <p className="mt-1 text-caption text-muted">
             {post.users?.nickname}{t(" ・ ")}{new Date(post.created_at).toISOString().slice(0, 10)}
           </p>
+          {canReport && userId !== post.user_id && (
+            <div className="mt-1">
+              <ReportButton targetType="post" targetId={id} reported={myReports.has(`post:${id}`)} />
+            </div>
+          )}
         </div>
         {canDelete && (
           <form action={deletePost.bind(null, post.id)}>
@@ -173,6 +182,11 @@ export default async function PostDetailPage({
                     )}
                   </div>
                   <p className="mt-1 whitespace-pre-wrap text-body">{c.body}</p>
+                  {canReport && userId !== c.user_id && (
+                    <div className="mt-1">
+                      <ReportButton targetType="comment" targetId={c.id} reported={myReports.has(`comment:${c.id}`)} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

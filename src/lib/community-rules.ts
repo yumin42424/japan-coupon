@@ -57,3 +57,40 @@ export function checkComment(raw: unknown): CommentCheck {
   if (body.length > MAX_COMMENT_LENGTH) return { ok: false, error: "too_long" };
   return { ok: true, body };
 }
+
+// 신고 사유. 화면에는 일본어 원문을 번역해서 보여 준다.
+export const REPORT_REASONS = [
+  { value: "spam", ja: "スパム・広告" },
+  { value: "inappropriate", ja: "不適切な内容" },
+  { value: "personal_info", ja: "個人情報の掲載" },
+  { value: "other", ja: "その他" },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
+export const MAX_REPORT_DETAIL = 500;
+
+export function isReportReason(value: unknown): value is ReportReason {
+  return REPORT_REASONS.some((r) => r.value === value);
+}
+
+// 신고 상세(선택). 비어 있으면 null, 너무 길면 잘라서 받는다.
+export function cleanReportDetail(raw: unknown): string | null {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  return text ? text.slice(0, MAX_REPORT_DETAIL) : null;
+}
+
+// 신고를 대상별로 묶어 많이 신고된 순으로(같으면 최근 신고 순).
+export type ReportRow = { target_type: "post" | "comment"; target_id: string; reason: string; detail: string | null; created_at: string };
+export type ReportGroup = { targetType: "post" | "comment"; targetId: string; count: number; reasons: Record<string, number>; details: string[]; latest: string };
+export function groupReports(rows: ReportRow[]): ReportGroup[] {
+  const map = new Map<string, ReportGroup>();
+  for (const r of rows) {
+    const key = `${r.target_type}:${r.target_id}`;
+    const g = map.get(key) ?? { targetType: r.target_type, targetId: r.target_id, count: 0, reasons: {}, details: [], latest: r.created_at };
+    g.count += 1;
+    g.reasons[r.reason] = (g.reasons[r.reason] ?? 0) + 1;
+    if (r.detail) g.details.push(r.detail);
+    if (r.created_at > g.latest) g.latest = r.created_at;
+    map.set(key, g);
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || b.latest.localeCompare(a.latest));
+}

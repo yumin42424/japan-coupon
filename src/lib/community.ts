@@ -113,3 +113,51 @@ export async function checkPhoto(file: File): Promise<{ ok: true; ext: string } 
   if (!(isJpeg || isPng || isWebp)) return { ok: false, error: "写真はJPEG・PNG・WebP形式のみ対応しています。" };
   return { ok: true, ext };
 }
+
+// ---- 신고 ----------------------------------------------------------------------------------------
+export async function reportsReady(): Promise<boolean> {
+  const { error } = await supabaseAdmin.from("post_reports").select("id").limit(1);
+  return !isMissingTable(error);
+}
+
+// 이 회원이 이미 신고한 대상들("post:<id>" / "comment:<id>").
+export async function fetchMyReportKeys(userId: string, targetIds: string[]): Promise<Set<string>> {
+  const keys = new Set<string>();
+  if (targetIds.length === 0) return keys;
+  const { data, error } = await supabaseAdmin
+    .from("post_reports")
+    .select("target_type, target_id")
+    .eq("reporter_id", userId)
+    .in("target_id", targetIds);
+  if (error) return keys;
+  for (const r of (data ?? []) as { target_type: string; target_id: string }[]) keys.add(`${r.target_type}:${r.target_id}`);
+  return keys;
+}
+
+// ---- 삭제(게시판·관리자 공통) ----------------------------------------------------------------------
+// 글을 지우면 댓글·투표는 DB가 함께 지운다(FK). 사진 파일, 번역 캐시, 신고 기록은 여기서 정리한다.
+export async function deletePostCascade(postId: string, forget: (texts: (string | null | undefined)[]) => Promise<void>): Promise<boolean> {
+  const { data: post } = await supabaseAdmin.from("posts").select("*").eq("id", postId).maybeSingle();
+  if (!post) return false;
+  const { data: comments } = await supabaseAdmin.from("post_comments").select("id, body").eq("post_id", postId);
+  const commentRows = (comments ?? []) as { id: string; body: string }[];
+  const { error } = await supabaseAdmin.from("posts").delete().eq("id", postId);
+  if (error) return false;
+  await removePhotos(Array.isArray(post.photo_urls) ? post.photo_urls : []);
+  await forget([post.title, post.body, ...commentRows.map((c) => c.body)]);
+  await supabaseAdmin.from("post_reports").delete().eq("target_type", "post").eq("target_id", postId);
+  if (commentRows.length > 0) {
+    await supabaseAdmin.from("post_reports").delete().eq("target_type", "comment").in("target_id", commentRows.map((c) => c.id));
+  }
+  return true;
+}
+
+export async function deleteCommentCascade(commentId: string, forget: (texts: (string | null | undefined)[]) => Promise<void>): Promise<boolean> {
+  const { data: comment } = await supabaseAdmin.from("post_comments").select("body").eq("id", commentId).maybeSingle();
+  if (!comment) return false;
+  const { error } = await supabaseAdmin.from("post_comments").delete().eq("id", commentId);
+  if (error) return false;
+  await forget([comment.body]);
+  await supabaseAdmin.from("post_reports").delete().eq("target_type", "comment").eq("target_id", commentId);
+  return true;
+}

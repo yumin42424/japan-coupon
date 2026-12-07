@@ -107,3 +107,22 @@ test("daily sales are grouped by the Korean day, newest first", () => {
   ]);
   assert.equal(r.dayKST("2026-12-05T15:00:00Z"), "2026-12-06");
 });
+
+const cr = require("../.test-build/community-rules.js");
+
+test("reports: reasons, detail clean-up and grouping by most reported", () => {
+  assert.equal(cr.isReportReason("spam"), true);
+  for (const bad of ["boring", "", null, 1]) assert.equal(cr.isReportReason(bad), false);
+  assert.equal(cr.cleanReportDetail("  spam link  "), "spam link");
+  assert.equal(cr.cleanReportDetail("   "), null);
+  assert.equal(cr.cleanReportDetail("x".repeat(600)).length, 500);
+  const g = cr.groupReports([
+    { target_type: "post", target_id: "a", reason: "spam", detail: null, created_at: "2026-12-07T01:00:00Z" },
+    { target_type: "comment", target_id: "b", reason: "other", detail: "rude", created_at: "2026-12-07T03:00:00Z" },
+    { target_type: "post", target_id: "a", reason: "inappropriate", detail: "ad", created_at: "2026-12-07T02:00:00Z" },
+  ]);
+  assert.deepEqual(g.map((x) => [x.targetType, x.targetId, x.count]), [["post", "a", 2], ["comment", "b", 1]]);
+  assert.deepEqual(g[0].reasons, { spam: 1, inappropriate: 1 });
+  assert.equal(g[0].latest, "2026-12-07T02:00:00Z");
+  assert.deepEqual(g[1].details, ["rude"]);
+});

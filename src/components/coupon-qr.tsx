@@ -19,7 +19,20 @@ export function CouponQR({ code, size = 160 }: { code: string; size?: number }) 
 }
 
 // 계산대에서 직원이 찍기 쉽게, QR을 화면 가득 크게 보여 준다(Esc·닫기 버튼·바깥 누르기로 닫힘).
-export function QrFullscreenButton({ code, storeName, title }: { code: string; storeName?: string | null; title: string }) {
+export function QrFullscreenButton({
+  code,
+  storeName,
+  title,
+  variant = "subtle",
+  label,
+}: {
+  code: string;
+  storeName?: string | null;
+  title: string;
+  // primary: 쿠폰 상세 하단의 큰 버튼, subtle: 마이페이지 QR 옆의 작은 버튼
+  variant?: "primary" | "subtle";
+  label?: string;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [size, setSize] = useState(320);
@@ -49,10 +62,14 @@ export function QrFullscreenButton({ code, storeName, title }: { code: string; s
           setSize(Math.max(200, Math.min(window.innerWidth - 64, window.innerHeight - 260, 420)));
           setOpen(true);
         }}
-        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-primary/40 px-3 py-1.5 text-caption font-bold text-primary transition hover:bg-primary/5"
+        className={
+          variant === "primary"
+            ? "btn-glossy flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3.5 text-body font-bold text-primary-foreground"
+            : "mt-2 inline-flex items-center gap-1.5 rounded-lg border border-primary/40 px-3 py-1.5 text-caption font-bold text-primary transition hover:bg-primary/5"
+        }
       >
-        <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-        {t("QRを大きく表示")}
+        <Maximize2 className={variant === "primary" ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden="true" />
+        {label ?? t("QRを大きく表示")}
       </button>
       {open && (
         <div

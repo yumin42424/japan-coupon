@@ -8,8 +8,19 @@ import { getIsAdmin } from "@/lib/admin";
 import { isBoardCategory, DEFAULT_BOARD_CATEGORY } from "@/lib/board-categories";
 import { isRateLimited } from "@/lib/rate-limit";
 import { forgetTranslations } from "@/i18n/content";
-import { checkComment, isVoteValue, MAX_POST_PHOTOS, nextVote } from "@/lib/community-rules";
-import { checkPhoto, fetchMyVote, PHOTO_BUCKET, photosColumnReady, removePhotos } from "@/lib/community";
+import { checkComment, cleanReportDetail, isReportReason, isVoteValue, MAX_POST_PHOTOS, nextVote } from "@/lib/community-rules";
+import {
+  checkPhoto,
+  deleteCommentCascade,
+  deletePostCascade,
+  fetchMyVote,
+  PHOTO_BUCKET,
+  photosColumnReady,
+  removePhotos,
+} from "@/lib/community";
+import { sendLinePush, textMessage } from "@/lib/line-push";
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://japan-coupon-five.vercel.app";
 
 export type PostFormState = { error?: string };
 
@@ -87,18 +98,14 @@ export async function deletePost(postId: string) {
   if (!session?.user) return;
   if (!UUID_RE.test(postId)) return;
 
-  const { data: post } = await supabaseAdmin.from("posts").select("*").eq("id", postId).maybeSingle();
+  const { data: post } = await supabaseAdmin.from("posts").select("user_id").eq("id", postId).maybeSingle();
   if (!post) return;
 
   const canDelete = post.user_id === session.user.id || (await getIsAdmin());
   if (!canDelete) return;
 
-  // 댓글은 글과 함께 지워진다(FK). 번역 캐시에서도 빼기 위해 먼저 본문을 읽어 둔다.
-  const { data: comments } = await supabaseAdmin.from("post_comments").select("body").eq("post_id", postId);
-  const { error } = await supabaseAdmin.from("posts").delete().eq("id", postId);
-  if (error) return;
-  await removePhotos(Array.isArray(post.photo_urls) ? post.photo_urls : []);
-  await forgetTranslations([post.title, post.body, ...((comments ?? []) as { body: string }[]).map((c) => c.body)]);
+  // 댓글·투표는 DB가 함께 지우고, 사진·번역 캐시·신고 기록은 공통 함수가 정리한다(관리자 신고 화면과 같은 처리).
+  if (!(await deletePostCascade(postId, forgetTranslations))) return;
   revalidatePath("/board");
   redirect("/board");
 }
@@ -138,19 +145,74 @@ export async function addComment(postId: string, _prev: CommentFormState, formDa
   }
   const { error } = await supabaseAdmin.from("post_comments").insert({ post_id: postId, user_id: userId, body: checked.body });
   if (error) return { error: "投稿に失敗しました。" };
+  await notifyPostAuthor(postId, userId);
   revalidatePath(`/board/${postId}`);
   return { ok: Date.now() };
+}
+
+// 내 글에 댓글이 달리면 LINE으로 알려 준다(LINE으로 가입한 글쓴이만, 같은 글은 1시간에 한 번까지). 실패해도 댓글은 그대로 둔다.
+async function notifyPostAuthor(postId: string, commenterId: string) {
+  try {
+    const { data: post } = await supabaseAdmin.from("posts").select("title, user_id").eq("id", postId).maybeSingle();
+    if (!post || post.user_id === commenterId) return;
+    const { data: author } = await supabaseAdmin.from("users").select("line_user_id").eq("id", post.user_id).maybeSingle();
+    if (!author?.line_user_id) return;
+    if (await isRateLimited(`comment-notify:${postId}`, { max: 1, windowMs: HOUR, lockMs: HOUR })) return;
+    await sendLinePush(author.line_user_id, [
+      textMessage(`【K-Coupon Japan】あなたの投稿にコメントがつきました
+
+「${post.title}」
+${SITE_URL}/board/${postId}`),
+    ]);
+  } catch {
+    // 알림은 부가 기능이라 실패해도 조용히 넘어간다(LINE 쪽 오류는 line-push 가 기록한다).
+  }
+}
+
+export type ReportState = { error?: string; ok?: boolean };
+
+// 게시글·댓글 신고. 한 사람이 같은 대상을 한 번만(DB 유니크), 하루 20건까지. 자기 글은 신고할 수 없다.
+export async function reportContent(
+  targetType: "post" | "comment",
+  targetId: string,
+  _prev: ReportState,
+  formData: FormData
+): Promise<ReportState> {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login?callbackUrl=%2Fboard");
+  const userId = session.user.id;
+  if ((targetType !== "post" && targetType !== "comment") || !UUID_RE.test(targetId)) return { error: "通報できませんでした。" };
+  const reason = formData.get("reason");
+  if (!isReportReason(reason)) return { error: "通報の理由を選んでください。" };
+
+  const { data: target } = await supabaseAdmin
+    .from(targetType === "post" ? "posts" : "post_comments")
+    .select("user_id")
+    .eq("id", targetId)
+    .maybeSingle();
+  if (!target) return { error: "通報できませんでした。" };
+  if (target.user_id === userId) return { error: "ご自身の投稿は通報できません。" };
+  if (await isRateLimited(`report:user:${userId}`, { max: 20, windowMs: 24 * HOUR, lockMs: 24 * HOUR })) {
+    return { error: "通報の回数が多すぎます。しばらくしてからもう一度お試しください。" };
+  }
+  const { error } = await supabaseAdmin.from("post_reports").insert({
+    target_type: targetType,
+    target_id: targetId,
+    reporter_id: userId,
+    reason,
+    detail: cleanReportDetail(formData.get("detail")),
+  });
+  if (error && error.code !== "23505") return { error: "通報できませんでした。" };
+  return { ok: true };
 }
 
 export async function deleteComment(commentId: string, postId: string) {
   const session = await auth();
   if (!session?.user?.id) return;
   if (!UUID_RE.test(commentId)) return;
-  const { data: comment } = await supabaseAdmin.from("post_comments").select("user_id, body").eq("id", commentId).maybeSingle();
+  const { data: comment } = await supabaseAdmin.from("post_comments").select("user_id").eq("id", commentId).maybeSingle();
   if (!comment) return;
   if (comment.user_id !== session.user.id && !(await getIsAdmin())) return;
-  const { error } = await supabaseAdmin.from("post_comments").delete().eq("id", commentId);
-  if (error) return;
-  await forgetTranslations([comment.body]);
+  if (!(await deleteCommentCascade(commentId, forgetTranslations))) return;
   revalidatePath(`/board/${postId}`);
 }

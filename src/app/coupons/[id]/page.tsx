@@ -35,6 +35,7 @@ import { issueCoupon, toggleFavorite, deleteReview } from "./actions";
 import { SubmitButton } from "@/components/submit-button";
 import { ReviewForm } from "./review-form";
 import { ViewTracker } from "./view-tracker";
+import { QrFullscreenButton } from "@/components/coupon-qr";
 import { ShareButton } from "@/components/share-button";
 import { getT } from "@/i18n/server";
 import { translateRow, translateRows } from "@/i18n/content";
@@ -200,10 +201,12 @@ export default async function CouponDetailPage({
   const daysLeft = daysUntil(coupon.valid_to);
 
   let alreadyIssued = false;
+  let issueId: string | null = null;
+  let usedThisCycle = false;
   let isFavorited = false;
   let canReview = false;
   if (session?.user?.id) {
-    const [{ data: issuedRow }, { data: favoriteRow }, { data: usedRows }] = await Promise.all([
+    const [{ data: issuedRow }, { data: favoriteRow }, { data: usedRows }, { data: usedHere }] = await Promise.all([
       supabaseAdmin
         .from("coupon_events")
         .select("id")
@@ -226,8 +229,19 @@ export default async function CouponDetailPage({
         .eq("event_type", "use")
         .eq("coupons.store_id", store.id)
         .limit(1),
+      // 이번 주기(reissue_key)에 이 쿠폰을 이미 썼는가 — 썼으면 QR 대신 「利用済み」
+      supabaseAdmin
+        .from("coupon_events")
+        .select("id")
+        .eq("coupon_id", id)
+        .eq("user_id", session.user.id)
+        .eq("event_type", "use")
+        .eq("reissue_key", reissueKey)
+        .limit(1),
     ]);
     alreadyIssued = !!issuedRow;
+    issueId = issuedRow?.id ?? null;
+    usedThisCycle = !!usedHere && usedHere.length > 0;
     isFavorited = !!favoriteRow;
     canReview = !!usedRows && usedRows.length > 0;
   }
@@ -502,27 +516,37 @@ export default async function CouponDetailPage({
             </span>
           )}
           <div className="min-w-0 flex-1">
-            {alreadyIssued && issueResult === "done" ? (
-              <div role="status" className="rounded-lg border border-success/30 bg-card px-4 py-3">
-                <p className="flex items-center gap-2 text-body font-bold text-success">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {t("クーポンをGETしました")}
-                </p>
-                <p className="mt-1 text-caption text-muted">
-                  {t("お店では、マイページのQRコード（またはコード）を見せてください。")}
-                  <Link href="/mypage" className="ml-1 font-bold text-primary underline underline-offset-4">
-                    {t("マイページで見る")}
-                  </Link>
-                </p>
+            {alreadyIssued ? (
+              <div className="flex flex-col gap-2">
+                {issueResult === "done" && (
+                  <p role="status" className="flex items-center gap-2 text-body font-bold text-success">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {t("クーポンをGETしました")}
+                  </p>
+                )}
+                {usedThisCycle ? (
+                  <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-body font-medium text-success">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    {t("利用済み")}
+                  </p>
+                ) : isExpired ? (
+                  <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-sm font-medium text-muted">
+                    <CalendarClock className="h-4 w-4" />
+                    {t("有効期限が終了しました")}
+                  </p>
+                ) : isUnavailable ? (
+                  <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-sm font-medium text-muted">
+                    <Info className="h-4 w-4" />
+                    {t("現在ご利用いただけません")}
+                  </p>
+                ) : issueId ? (
+                  // 매장 계산대에서 바로 보여 줄 수 있게, 마이페이지에 가지 않아도 여기서 QR을 크게 띄운다
+                  <QrFullscreenButton code={issueId} storeName={store.name} title={coupon.title} variant="primary" label={t("お店でQRを見せる")} />
+                ) : null}
+                <Link href="/mypage" className="text-center text-caption font-medium text-muted underline underline-offset-4 hover:text-foreground">
+                  {t("マイページで見る")}
+                </Link>
               </div>
-            ) : alreadyIssued ? (
-              <Link
-                href="/mypage"
-                className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-body font-medium text-muted transition-colors hover:border-foreground/30 hover:text-foreground md:py-3.5"
-              >
-                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-                {t("GET済み・マイページで表示")}
-              </Link>
             ) : isUnavailable ? (
               <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-sm font-medium text-muted md:py-3.5">
                 <Info className="h-4 w-4" />

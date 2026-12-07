@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, Store, Tag, Link2, TicketCheck, Megaphone, Users } from "lucide-react";
+import { LayoutDashboard, Store, Tag, Link2, TicketCheck, Megaphone, Users, Flag } from "lucide-react";
 
 const LINKS = [
   { href: "/admin", icon: LayoutDashboard, ja: "ダッシュボード" },
@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/admin/staff", icon: Users, ja: "スタッフ管理" },
   { href: "/admin/notices", icon: Megaphone, ja: "お知らせ管理" },
   { href: "/admin/landing-pages", icon: Link2, ja: "LP管理" },
+  { href: "/admin/reports", icon: Flag, ja: "通報管理" },
 ];
 
 // admin 하위 모든 페이지가 각자 독립된 화면이라 대시보드 밖으로 나가면 돌아올 길이
