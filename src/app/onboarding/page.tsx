@@ -7,6 +7,7 @@ import { CATEGORIES, AREAS } from "@/lib/taxonomy";
 import { CATEGORY_ICONS, AreaIcon } from "@/lib/taxonomy-icons";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 import { getT } from "@/i18n/server";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export default async function OnboardingPage({
   searchParams,
@@ -20,6 +21,18 @@ export default async function OnboardingPage({
   }
   const { callbackUrl: rawCallbackUrl, mail } = await searchParams;
   const callbackUrl = safeRedirectPath(rawCallbackUrl, "");
+
+  // 마이페이지의 「編集」으로 다시 들어온 회원은 이미 고른 값이 있다. 빈 폼으로 열면 그대로 저장했을 때
+  // 여행일·관심사가 지워지므로(saveOnboarding은 삭제 후 다시 넣는다), 저장된 값을 미리 채워 둔다.
+  const userId = session.user.id;
+  const [profileRes, categoryRes, areaRes] = await Promise.all([
+    supabaseAdmin.from("users").select("travel_date").eq("id", userId).maybeSingle(),
+    supabaseAdmin.from("user_interest_categories").select("category").eq("user_id", userId),
+    supabaseAdmin.from("user_interest_areas").select("area").eq("user_id", userId),
+  ]);
+  const savedTravelDate = (profileRes.data?.travel_date as string | null | undefined) ?? "";
+  const savedCategories = new Set((categoryRes.data ?? []).map((r) => r.category as string));
+  const savedAreas = new Set((areaRes.data ?? []).map((r) => r.area as string));
 
   return (
     <main className="mx-auto flex min-h-[calc(100vh-65px)] max-w-md flex-col justify-center px-6 py-12">
@@ -45,6 +58,7 @@ export default async function OnboardingPage({
           <input
             type="date"
             name="travelDate"
+            defaultValue={savedTravelDate}
             className="rounded-xl border border-border bg-card px-3.5 py-2.5 font-normal outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
           />
         </label>
@@ -65,6 +79,7 @@ export default async function OnboardingPage({
                     type="checkbox"
                     name="categories"
                     value={category.value}
+                    defaultChecked={savedCategories.has(category.value)}
                     className="sr-only"
                   />
                   <Icon className="h-4 w-4" strokeWidth={2.25} />
@@ -85,7 +100,13 @@ export default async function OnboardingPage({
                 key={area.value}
                 className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 font-medium transition has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary"
               >
-                <input type="checkbox" name="areas" value={area.value} className="sr-only" />
+                <input
+                  type="checkbox"
+                  name="areas"
+                  value={area.value}
+                  defaultChecked={savedAreas.has(area.value)}
+                  className="sr-only"
+                />
                 <AreaIcon className="h-4 w-4" strokeWidth={2.25} />
                 {t(area.ja)}
               </label>

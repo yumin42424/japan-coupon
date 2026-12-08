@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronLeft, Megaphone } from "lucide-react";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getT } from "@/i18n/server";
+import { getIsAdmin } from "@/lib/admin";
 import { translateRow } from "@/i18n/content";
 import { NOTICE_TEXT } from "@/i18n/content-fields";
 import { AutoTranslatedNote } from "@/components/auto-translated-note";
@@ -21,7 +22,9 @@ export default async function NoticeDetailPage({
     .eq("id", id)
     .maybeSingle();
 
+  // 목록과 같은 기준: 공개 시각이 아직 오지 않은 공지는 주소를 알아도 열리지 않는다(관리자는 미리 확인할 수 있다).
   if (!storedNotice) notFound();
+  if (new Date(storedNotice.published_at).getTime() > Date.now() && !(await getIsAdmin())) notFound();
   const notice = await translateRow(storedNotice, NOTICE_TEXT);
 
   return (

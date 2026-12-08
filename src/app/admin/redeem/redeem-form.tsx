@@ -57,9 +57,11 @@ export function RedeemForm({
             percent={state.discountPercent ?? null}
           />
         )}
-        <p className="mt-1 text-body text-muted">
-          {t("10ポイントが付与されました。")}
-        </p>
+        {!!state.pointsAwarded && (
+          <p className="mt-1 text-body text-muted">
+            {t("{points}ポイントが付与されました。", { points: state.pointsAwarded })}
+          </p>
+        )}
         <a
           href={resetHref}
           className="mt-3 inline-block text-body text-primary underline underline-offset-4"

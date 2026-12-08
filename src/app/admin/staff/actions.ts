@@ -8,7 +8,9 @@ import { inviteUrlFor } from "@/lib/store-import-server";
 
 export type StaffFormState = { error?: string; ok?: string };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// 초대 링크로 들어올 때(staff/join/actions.ts)와 같은 상한. 관리자가 직접 추가할 때도 지킨다.
+const MAX_STAFF_PER_STORE = 10;
+const UUID_RE =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MISSING_TABLE_MESSAGE =
   "スタッフ機能のDB設定がまだ適用されていません。db/apply/apply-store-staff.sql を実行してください。";
 
@@ -46,6 +48,17 @@ export async function addStaff(_prevState: StaffFormState, formData: FormData): 
     if (data?.[0]) ({ id: userId, nickname } = data[0]);
   }
   if (!userId) return { error: "該当する会員が見つかりません。先に会員登録をしてもらってください。" };
+
+  // 이미 이 매장 직원인 사람은 아래 insert가 "既に登録"으로 알려 주므로, 새로 늘어나는 경우에만 상한을 본다.
+  const { data: current, error: countError } = await supabaseAdmin
+    .from("store_staff")
+    .select("user_id")
+    .eq("store_id", store.id);
+  if (countError && isMissingTable(countError.code)) return { error: MISSING_TABLE_MESSAGE };
+  const alreadyStaff = (current ?? []).some((row) => row.user_id === userId);
+  if (!countError && !alreadyStaff && (current ?? []).length >= MAX_STAFF_PER_STORE) {
+    return { error: `この店舗のスタッフは既に${MAX_STAFF_PER_STORE}人です。先に登録を解除してから追加してください。` };
+  }
 
   const { error } = await supabaseAdmin
     .from("store_staff")

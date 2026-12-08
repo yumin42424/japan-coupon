@@ -30,6 +30,8 @@ export type RedeemState = {
   billAmount?: number;
   discountAmount?: number;
   paidAmount?: number;
+  // "done"일 때 실제로 적립된 포인트. 적립이 실패했으면 0(화면이 적립됐다고 말하지 않게 한다)
+  pointsAwarded?: number;
 };
 
 type IssueRow = {
@@ -193,9 +195,10 @@ async function confirmRedeem(
     Sentry.captureException(new Error(`redeem: point award failed (${pointError.code}) for issue ${issueEventId}`));
   }
 
+  const pointsAwarded = pointError ? 0 : POINTS_PER_USE;
   return amounts
-    ? { step: "done", billAmount: amounts.bill, discountAmount: amounts.discount, paidAmount: amounts.paid }
-    : { step: "done" };
+    ? { step: "done", pointsAwarded, billAmount: amounts.bill, discountAmount: amounts.discount, paidAmount: amounts.paid }
+    : { step: "done", pointsAwarded };
 }
 
 async function lookupRedeem(processedBy: string, actor: RedeemActor, code: string): Promise<RedeemState> {

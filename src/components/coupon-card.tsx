@@ -19,7 +19,7 @@ export type CouponCardProps = {
   popularWithJapanese?: boolean;
   urgent?: boolean;
   daysLeft?: number;
-  /** 수량 제한이 있는 쿠폰만 전달 — remaining 0이면 '満了' */
+  /** 수량 제한이 있는 쿠폰만 전달 — remaining 0이면 '配布終了' */
   stock?: { remaining: number };
   /** /nearby でのみ使用 */
   distance?: string;
@@ -86,7 +86,7 @@ export function CouponCard({
                 }`}
               >
                 <Users className="h-2.5 w-2.5" />
-                {stock.remaining === 0 ? t("満了") : t("残り{remaining}枚", { remaining: stock.remaining })}
+                {stock.remaining === 0 ? t("配布終了") : t("残り{remaining}枚", { remaining: stock.remaining })}
               </span>
             )}
             {memberOnly && (

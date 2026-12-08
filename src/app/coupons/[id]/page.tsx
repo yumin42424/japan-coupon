@@ -382,7 +382,7 @@ export default async function CouponDetailPage({
                     }`}
                   >
                     <Users className="h-3 w-3" />
-                    {isSoldOut ? t("満了しました") : t("残り{remaining}枚", { remaining })}
+                    {isSoldOut ? t("配布終了しました") : t("残り{remaining}枚", { remaining })}
                   </span>
                 )}
               </p>
