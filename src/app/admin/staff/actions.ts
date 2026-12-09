@@ -10,7 +10,7 @@ export type StaffFormState = { error?: string; ok?: string };
 
 // 초대 링크로 들어올 때(staff/join/actions.ts)와 같은 상한. 관리자가 직접 추가할 때도 지킨다.
 const MAX_STAFF_PER_STORE = 10;
-const UUID_RE =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MISSING_TABLE_MESSAGE =
   "スタッフ機能のDB設定がまだ適用されていません。db/apply/apply-store-staff.sql を実行してください。";
 

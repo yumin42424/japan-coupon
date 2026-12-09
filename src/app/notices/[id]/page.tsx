@@ -24,7 +24,7 @@ export default async function NoticeDetailPage({
 
   // 목록과 같은 기준: 공개 시각이 아직 오지 않은 공지는 주소를 알아도 열리지 않는다(관리자는 미리 확인할 수 있다).
   if (!storedNotice) notFound();
-  if (new Date(storedNotice.published_at).getTime() > Date.now() && !(await getIsAdmin())) notFound();
+  if (new Date(storedNotice.published_at) > new Date() && !(await getIsAdmin())) notFound();
   const notice = await translateRow(storedNotice, NOTICE_TEXT);
 
   return (
