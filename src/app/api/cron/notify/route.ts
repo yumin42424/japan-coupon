@@ -21,7 +21,7 @@ async function notifyExpiringCoupons(targetDate: string, dryRun: boolean): Promi
     supabaseAdmin
       .from("coupon_events")
       .select(
-        "id, user_id, reissue_key, coupons!inner(id, title, valid_to, is_active, is_demo, stores!inner(name, is_active, is_demo)), users!inner(line_user_id)"
+        "id, user_id, reissue_key, coupons!inner(id, title, valid_to, is_active, is_demo, stores!inner(name, is_active, is_demo)), users!user_id!inner(line_user_id)"
       )
       .eq("event_type", "issue")
       .eq("coupons.valid_to", targetDate)

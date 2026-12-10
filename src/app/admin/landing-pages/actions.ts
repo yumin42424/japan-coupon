@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import * as Sentry from "@sentry/nextjs";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { CATEGORIES, AREAS } from "@/lib/taxonomy";
 import { requireAdmin } from "@/lib/admin";
@@ -62,6 +63,7 @@ export async function createLandingPage(
 
 export async function deleteLandingPage(id: string) {
   await requireAdmin();
-  await supabaseAdmin.from("landing_pages").delete().eq("id", id);
+  const { error } = await supabaseAdmin.from("landing_pages").delete().eq("id", id);
+  if (error) Sentry.captureException(new Error(`landing page delete failed (${error.code ?? "no-code"})`));
   revalidatePath("/admin/landing-pages");
 }

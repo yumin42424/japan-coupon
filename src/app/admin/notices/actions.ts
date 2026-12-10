@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import * as Sentry from "@sentry/nextjs";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdmin } from "@/lib/admin";
 import { pretranslate } from "@/i18n/content";
@@ -66,7 +67,8 @@ export async function updateNotice(
 
 export async function deleteNotice(noticeId: string) {
   await requireAdmin();
-  await supabaseAdmin.from("notices").delete().eq("id", noticeId);
+  const { error } = await supabaseAdmin.from("notices").delete().eq("id", noticeId);
+  if (error) Sentry.captureException(new Error(`notice delete failed (${error.code ?? "no-code"})`));
   revalidatePath("/admin/notices");
   revalidatePath("/notices");
 }

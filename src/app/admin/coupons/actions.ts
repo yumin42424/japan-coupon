@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import * as Sentry from "@sentry/nextjs";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdmin } from "@/lib/admin";
 import { pretranslate } from "@/i18n/content";
@@ -208,12 +209,14 @@ export async function deleteCoupon(couponId: string) {
   await requireAdmin();
   // 쿠폰을 지우면 DB가 연쇄로 모든 회원의 받은/사용 기록까지 지워 버린다(포인트 내역과의 연결도 끊김).
   // 이력이 있는 쿠폰은 삭제하지 않고 "掲載停止"로 바꿔서 기록을 지킨다.
-  const { count } = await supabaseAdmin
+  const { count, error } = await supabaseAdmin
     .from("coupon_events")
     .select("id", { count: "exact", head: true })
     .eq("coupon_id", couponId)
     .in("event_type", ["issue", "use"]);
-  if ((count ?? 0) > 0) {
+  // 이력 확인에 실패했으면 "이력 없음"으로 보지 않는다 — 지우면 되돌릴 수 없으므로 비공개로만 바꾼다.
+  if (error) Sentry.captureException(new Error(`coupon delete: history check failed (${error.code ?? "no-code"})`));
+  if (error || count == null || count > 0) {
     await supabaseAdmin.from("coupons").update({ is_active: false }).eq("id", couponId);
   } else {
     await supabaseAdmin.from("coupons").delete().eq("id", couponId);

@@ -18,6 +18,10 @@ function sourceFiles(dir) {
   return out;
 }
 
+// coupon_events 는 users 를 두 번 가리킨다(user_id, redeemed_by). users(...) 뿐 아니라 users!inner(...) · users!left(...) 처럼
+// 조인 방식만 적은 것도 관계가 모호해 PGRST201 이 난다(2026-12-10 운영 DB 로 확인, 만료 임박 알림이 이 때문에 멈춰 있었다).
+const AMBIGUOUS_USERS = /(^|[\s,:(])users\s*(!(inner|left)\s*)?\(/;
+
 // .from("coupon_events") 다음에 오는 첫 .select("...") 의 컬럼 문자열을 모은다.
 function couponEventSelects(src) {
   const found = [];
@@ -32,7 +36,7 @@ test("coupon_events reads never embed users without saying which relationship", 
   for (const file of sourceFiles("src")) {
     for (const cols of couponEventSelects(readFileSync(file, "utf8"))) {
       // users(...) 나 별칭:users(...) 는 금지, users!user_id(...) 처럼 관계를 밝힌 것은 허용
-      if (/(^|[\s,:(])users\s*\(/.test(cols)) offenders.push(`${file}: ${cols}`);
+      if (AMBIGUOUS_USERS.test(cols)) offenders.push(`${file}: ${cols}`);
     }
   }
   assert.deepEqual(offenders, []);
@@ -41,8 +45,12 @@ test("coupon_events reads never embed users without saying which relationship", 
 test("the checker itself catches the pattern that broke redeem", () => {
   const bad = `supabaseAdmin.from("coupon_events").select("id, user_id, coupons(title), users(nickname)")`;
   const ok = `supabaseAdmin.from("coupon_events").select("id, user_id, buyer:users!user_id(nickname)")`;
-  assert.equal(couponEventSelects(bad).some((c) => /(^|[\s,:(])users\s*\(/.test(c)), true);
-  assert.equal(couponEventSelects(ok).some((c) => /(^|[\s,:(])users\s*\(/.test(c)), false);
+  assert.equal(couponEventSelects(bad).some((c) => AMBIGUOUS_USERS.test(c)), true);
+  assert.equal(couponEventSelects(ok).some((c) => AMBIGUOUS_USERS.test(c)), false);
+  const joinOnly = `supabaseAdmin.from("coupon_events").select("id, users!inner(line_user_id)")`;
+  const hinted = `supabaseAdmin.from("coupon_events").select("id, users!user_id!inner(line_user_id)")`;
+  assert.equal(couponEventSelects(joinOnly).some((c) => AMBIGUOUS_USERS.test(c)), true);
+  assert.equal(couponEventSelects(hinted).some((c) => AMBIGUOUS_USERS.test(c)), false);
 });
 
 test("redeem lookup reads the buyer's nickname separately and reports query errors", () => {

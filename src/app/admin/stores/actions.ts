@@ -259,22 +259,27 @@ export async function updateStore(
 export async function deleteStore(storeId: string) {
   await requireAdmin();
   // 매장을 지우면 소속 쿠폰·리뷰·회원의 이용 기록이 연쇄로 함께 지워진다 — 이력이 있으면 삭제 대신 "掲載停止"로 바꾼다.
-  const { data: coupons } = await supabaseAdmin.from("coupons").select("id").eq("store_id", storeId);
+  // 확인 중 하나라도 실패하면 "이력 없음"으로 보지 않는다 — 지우면 되돌릴 수 없으므로 비공개로만 바꾼다.
+  const { data: coupons, error: couponError } = await supabaseAdmin.from("coupons").select("id").eq("store_id", storeId);
   const couponIds = (coupons ?? []).map((c) => c.id);
+  let checkFailed = !!couponError;
   let hasHistory = false;
-  if (couponIds.length > 0) {
-    const { count } = await supabaseAdmin
+  if (!checkFailed && couponIds.length > 0) {
+    const { count, error } = await supabaseAdmin
       .from("coupon_events")
       .select("id", { count: "exact", head: true })
       .in("coupon_id", couponIds)
       .in("event_type", ["issue", "use"]);
-    hasHistory = (count ?? 0) > 0;
+    if (error || count == null) checkFailed = true;
+    else hasHistory = count > 0;
   }
-  if (!hasHistory) {
-    const { count } = await supabaseAdmin.from("reviews").select("id", { count: "exact", head: true }).eq("store_id", storeId);
-    hasHistory = (count ?? 0) > 0;
+  if (!checkFailed && !hasHistory) {
+    const { count, error } = await supabaseAdmin.from("reviews").select("id", { count: "exact", head: true }).eq("store_id", storeId);
+    if (error || count == null) checkFailed = true;
+    else hasHistory = count > 0;
   }
-  if (hasHistory) {
+  if (checkFailed) Sentry.captureException(new Error("store delete: history check failed"));
+  if (checkFailed || hasHistory) {
     await supabaseAdmin.from("stores").update({ is_active: false }).eq("id", storeId);
   } else {
     await supabaseAdmin.from("stores").delete().eq("id", storeId);

@@ -16,9 +16,6 @@ export type RedeemState = {
   // step이 "not_started"일 때 이용 시작일(YYYY-MM-DD)
   validFrom?: string;
   issueEventId?: string;
-  couponId?: string;
-  userId?: string;
-  reissueKey?: string;
   storeName?: string;
   couponTitle?: string;
   nickname?: string;
@@ -256,10 +253,8 @@ async function lookupRedeem(processedBy: string, actor: RedeemActor, code: strin
   return {
     step: "found",
     discountPercent,
+    // 화면에는 발급 번호 하나만 보낸다 — 손님 ID·쿠폰 ID는 확정할 때 서버가 다시 읽는다.
     issueEventId: issue.id,
-    couponId: issue.coupon_id,
-    userId: issue.user_id,
-    reissueKey: issue.reissue_key,
     storeName: issue.coupons?.stores?.name,
     couponTitle: issue.coupons?.title,
     nickname: (buyer as { nickname: string | null } | null)?.nickname ?? undefined,
