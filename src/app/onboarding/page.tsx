@@ -35,13 +35,14 @@ export default async function OnboardingPage({
   const savedAreas = new Set((areaRes.data ?? []).map((r) => r.area as string));
 
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-65px)] max-w-md flex-col justify-center px-6 py-12">
+    <main className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-6 py-12">
       {mail === "failed" && (
-        <p role="alert" className="mb-6 rounded-xl border border-border bg-card px-4 py-3 text-caption text-muted">
+        <p role="alert" className="mb-6 border border-border bg-card px-4 py-3 text-caption text-muted">
           {t("登録は完了しましたが、確認メールを送信できませんでした。メールアドレスの確認は、あとでマイページから再送できます。")}
         </p>
       )}
-      <h1 className="text-h1 font-display tracking-tight">
+      <p className="eyebrow mb-1.5 text-primary">Welcome</p>
+      <h1 className="text-h1">
         {t("韓国旅行について教えてください")}
       </h1>
       <p className="mt-2 text-body text-muted">
@@ -59,7 +60,7 @@ export default async function OnboardingPage({
             type="date"
             name="travelDate"
             defaultValue={savedTravelDate}
-            className="rounded-xl border border-border bg-card px-3.5 py-2.5 font-normal outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className="field"
           />
         </label>
 
@@ -73,7 +74,7 @@ export default async function OnboardingPage({
               return (
                 <label
                   key={category.value}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 font-medium transition has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 font-medium transition has-checked:border-ink has-checked:bg-ink has-checked:text-on-ink"
                 >
                   <input
                     type="checkbox"
@@ -98,7 +99,7 @@ export default async function OnboardingPage({
             {AREAS.map((area) => (
               <label
                 key={area.value}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 font-medium transition has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 font-medium transition has-checked:border-ink has-checked:bg-ink has-checked:text-on-ink"
               >
                 <input
                   type="checkbox"
@@ -117,7 +118,7 @@ export default async function OnboardingPage({
         <div className="flex flex-col items-center gap-3">
           <button
             type="submit"
-            className="btn-glossy w-full rounded-lg px-4 py-3.5 text-body font-bold text-primary-foreground transition hover:brightness-105"
+            className="btn btn-primary btn-lg w-full"
           >
             {t("保存する")}
           </button>

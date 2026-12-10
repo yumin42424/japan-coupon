@@ -20,12 +20,12 @@ export default async function StaffRedeemPage({ searchParams }: { searchParams: 
   return (
     <main className="mx-auto max-w-md px-5 py-8">
       {joined === "1" && (
-        <p className="mb-4 flex items-start gap-1.5 rounded-xl border border-success/30 bg-success/5 p-3 text-body text-success" role="status">
+        <p className="mb-4 flex items-start gap-1.5 border border-success/30 bg-success/5 p-3 text-body text-success" role="status">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {t("スタッフ登録が完了しました。お客様のQRコードを読み取ると、お会計金額を入れて使用処理できます。")}
         </p>
       )}
-      <h1 className="flex items-center gap-2 text-h2 font-display tracking-tight">
+      <h1 className="flex items-center gap-2 text-h2 tracking-tight">
         <TicketCheck className="h-6 w-6 text-primary" aria-hidden="true" />
         {t("クーポン使用処理")}
       </h1>

@@ -44,7 +44,7 @@ export function ReviewForm({
   };
 
   return (
-    <form action={formAction} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+    <form action={formAction} className="flex flex-col gap-3 border border-border bg-card p-4">
       <input type="hidden" name="rating" value={rating} />
       <div className="flex items-center gap-1">
         {[1, 2, 3, 4, 5].map((n) => (
@@ -74,11 +74,11 @@ export function ReviewForm({
         defaultValue={initialBody}
         rows={3}
         placeholder={t("日本語対応や実際に行ってみた感想を書いてください")}
-        className="rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+        className="field"
       />
 
       <div className="flex items-center gap-2">
-        <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted transition hover:border-primary/40 hover:text-foreground">
+        <label className="btn btn-quiet btn-sm cursor-pointer">
           <Camera className="h-3.5 w-3.5" />
           {t("写真を追加")}
           <input
@@ -115,7 +115,7 @@ export function ReviewForm({
       <button
         type="submit"
         disabled={pending || rating === 0}
-        className="btn-glossy self-end rounded-lg px-4 py-2 text-xs font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+        className="btn btn-primary btn-sm self-end"
       >
         {pending ? t("投稿中...") : isEdit ? t("口コミを更新") : t("口コミを投稿")}
       </button>

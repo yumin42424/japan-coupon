@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Flame } from "lucide-react";
 import { AREAS } from "@/lib/taxonomy";
 import type { HotspotsPayload } from "@/lib/hotspots";
 import { useT } from "@/i18n/client";
@@ -41,9 +40,8 @@ export function RealtimeHotspots({ initial }: { initial: HotspotsPayload }) {
   const updated = new Date(new Date(data.updatedAt).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(11, 16);
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-card" aria-live="polite">
-      <h2 className="flex flex-wrap items-center gap-x-1.5 text-h3">
-        <Flame className="h-5 w-5 text-orange-500" aria-hidden="true" />
+    <section className="mt-8 border-t border-foreground pt-4" aria-live="polite">
+      <h2 className="flex flex-wrap items-baseline gap-x-2 text-h3">
         {t("いま人気のエリア")}
         <span className="text-caption font-normal text-muted">
           {data.window === "live" ? t("（リアルタイム・直近10分）") : t("（直近24時間）")}
@@ -63,25 +61,23 @@ export function RealtimeHotspots({ initial }: { initial: HotspotsPayload }) {
               <Link
                 key={a.area}
                 href={`/areas/${a.area}`}
-                className={`flex items-center gap-1 rounded-full px-3 py-1 text-caption font-medium transition ${
-                  i === 0 ? "bg-orange-500 text-white" : "border border-border bg-background text-foreground hover:border-primary/40"
-                }`}
+                className={`chip gap-1.5 ${i === 0 ? "chip-on" : ""}`}
               >
                 {t(areaName(a.area))}
-                <span className={i === 0 ? "text-white/85" : "text-muted"}>{t("{n}件の反応", { n: a.events })}</span>
+                <span className={`text-caption font-normal ${i === 0 ? "text-on-ink-muted" : "text-muted"}`}>{t("{n}件の反応", { n: a.events })}</span>
               </Link>
             ))}
           </div>
-          <ol className="mt-4 flex flex-col gap-1.5">
+          <ol className="mt-4 border-t border-border">
             {data.stores.map((s, i) => (
               <li key={s.storeId}>
                 <Link
                   href={`/coupons/${s.couponId}`}
-                  className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-body transition hover:bg-background"
+                  className="group flex items-center justify-between gap-3 border-b border-border py-2.5 text-body"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="w-5 shrink-0 text-center font-bold text-orange-500">{i + 1}</span>
-                    <span className="truncate font-medium">{s.storeName}</span>
+                    <span className="num w-5 shrink-0 text-primary">{i + 1}</span>
+                    <span className="truncate font-bold underline-offset-4 group-hover:underline">{s.storeName}</span>
                     <span className="shrink-0 text-caption text-muted">{t(areaName(s.area))}</span>
                   </span>
                   <span className="shrink-0 text-caption text-muted">{t("{n}件の反応", { n: s.events })}</span>

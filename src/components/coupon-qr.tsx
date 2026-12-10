@@ -15,7 +15,7 @@ export function CouponQR({ code, size = 160 }: { code: string; size?: number }) 
     QRCode.toCanvas(canvasRef.current, code, { width: size, margin: 1 }).catch(() => {});
   }, [code, size]);
 
-  return <canvas ref={canvasRef} className="rounded-lg bg-white p-2" />;
+  return <canvas ref={canvasRef} className="bg-white p-2" />;
 }
 
 // 계산대에서 직원이 찍기 쉽게, QR을 화면 가득 크게 보여 준다(Esc·닫기 버튼·바깥 누르기로 닫힘).
@@ -64,8 +64,8 @@ export function QrFullscreenButton({
         }}
         className={
           variant === "primary"
-            ? "btn-glossy flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3.5 text-body font-bold text-primary-foreground"
-            : "mt-2 inline-flex items-center gap-1.5 rounded-lg border border-primary/40 px-3 py-1.5 text-caption font-bold text-primary transition hover:bg-primary/5"
+            ? "btn btn-primary btn-lg w-full"
+            : "btn btn-outline btn-sm mt-2"
         }
       >
         <Maximize2 className={variant === "primary" ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden="true" />
@@ -79,7 +79,7 @@ export function QrFullscreenButton({
           onClick={() => setOpen(false)}
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
         >
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-white p-5 text-center text-neutral-900 shadow-xl">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white p-5 text-center text-neutral-900">
             <div className="flex items-start justify-between gap-2 text-left">
               <div className="min-w-0">
                 {storeName && <p className="truncate text-caption text-neutral-500">{storeName}</p>}
@@ -90,7 +90,7 @@ export function QrFullscreenButton({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label={t("閉じる")}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-200"
+                className="flex h-9 w-9 shrink-0 items-center justify-center border border-neutral-300"
               >
                 <X className="h-4 w-4" />
               </button>

@@ -4,17 +4,19 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
-import { ChevronLeft, LocateFixed, Search } from "lucide-react";
+import { LocateFixed, Search } from "lucide-react";
 import { auth } from "@/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { ComingSoonNotice } from "@/components/coming-soon-notice";
-import { CATEGORIES, AREAS } from "@/lib/taxonomy";
-import { CATEGORY_ICONS } from "@/lib/taxonomy-icons";
+import { CATEGORIES, AREAS, latinLabel } from "@/lib/taxonomy";
 import { CategoryGrid } from "@/components/category-grid";
+import { PageHeader } from "@/components/page-header";
+import { SectionHeading } from "@/components/section-heading";
 import { isUrgentDeadline, daysUntil } from "@/lib/urgency";
 import {
   COUPON_SORTS,
   couponListHref,
+  firstParam,
   pageRange,
   parseCouponListParams,
   sanitizeKeyword,
@@ -60,7 +62,7 @@ export default async function CouponsPage({
   searchParams: Promise<RawCouponListParams>;
 }) {
   const raw = await searchParams;
-  const hasFilter = !!(raw.category || raw.area || raw.q?.trim());
+  const hasFilter = !!(firstParam(raw.category) || firstParam(raw.area) || firstParam(raw.q)?.trim());
 
   // 카테고리/지역을 아직 고르지 않았으면 먼저 큰 타일로 골라 들어가게 하고,
   // 하나라도 고른 뒤에는 실제 쿠폰 목록 화면을 보여준다.
@@ -80,14 +82,57 @@ export default async function CouponsPage({
 
 function FilteredCouponListFallback() {
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <div className="h-7 w-40 animate-pulse rounded bg-border/60" />
-      <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <CouponCardSkeleton key={i} />
-        ))}
+    <main>
+      <div className="border-b border-border">
+        <div className="mx-auto max-w-6xl px-5 pb-6 pt-7 sm:px-6 lg:pb-9 lg:pt-12">
+          <div className="h-8 w-48 animate-pulse bg-border/70 motion-reduce:animate-none" />
+        </div>
+      </div>
+      <div className="mx-auto max-w-6xl px-5 py-8 sm:px-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <CouponCardSkeleton key={i} />
+          ))}
+        </div>
       </div>
     </main>
+  );
+}
+
+// 검색창 — 홈 히어로와 같은 모양(먹색 테두리 + 홍색 검색 버튼)
+function SearchBox({
+  label,
+  placeholder,
+  submitLabel,
+  defaultValue,
+  children,
+}: {
+  label: string;
+  placeholder: string;
+  submitLabel: string;
+  defaultValue?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <form action="/coupons" role="search" className="flex w-full max-w-xl border border-foreground bg-card">
+      {children}
+      <label htmlFor="coupon-search" className="sr-only">
+        {label}
+      </label>
+      <Search className="ml-4 h-5 w-5 shrink-0 self-center text-muted" aria-hidden="true" />
+      <input
+        id="coupon-search"
+        type="search"
+        name="q"
+        maxLength={50}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        className="min-w-0 flex-1 bg-transparent px-3 py-3 text-[1rem] text-foreground outline-none placeholder:text-[#8a8377]"
+      />
+      <button type="submit" className="btn btn-primary shrink-0 rounded-none border-0 px-5 sm:px-7">
+        {submitLabel}
+      </button>
+    </form>
   );
 }
 
@@ -107,68 +152,58 @@ async function CategoryAreaHub() {
   ]);
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">
-        {t("クーポンを探す")}
-      </h1>
-      <p className="mt-2 text-body text-muted">
-        {t("カテゴリまたはエリアを選んでください。")}
-      </p>
-
-      <form action="/coupons" className="relative mt-5">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-        <input
-          type="text"
-          name="q"
-          placeholder={t("店舗名やクーポン名で検索")}
-          className="w-full rounded-lg border border-border bg-card py-3 pl-11 pr-4 text-body outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-        />
-      </form>
+    <main>
+      <PageHeader eyebrow="Coupons" title={t("クーポンを探す")} lead={t("カテゴリまたはエリアを選んでください。")}>
+        <div className="mt-6">
+          <SearchBox label={t("クーポンを検索")} placeholder={t("店舗名やクーポン名で検索")} submitLabel={t("検索")} />
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-7 gap-y-1">
+          <Link href="/nearby" className="group inline-flex items-center gap-1.5 py-1.5 text-body font-bold">
+            <LocateFixed className="h-4 w-4" aria-hidden="true" />
+            <span className="underline-offset-4 group-hover:underline">{t("現在地から探す")}</span>
+          </Link>
+          <Link href="/coupons?area=all" className="py-1.5 text-body font-bold underline-offset-4 hover:underline">
+            {t("すべてのクーポンを見る")}
+          </Link>
+        </div>
+      </PageHeader>
 
       {(publicCouponCount ?? 0) === 0 && (
-        <div className="mt-6">
-          <ComingSoonNotice loggedIn={!!session?.user} />
-        </div>
+        <section className="border-b border-border bg-background-alt px-5 py-8 sm:px-6 lg:py-12">
+          <div className="mx-auto max-w-6xl">
+            <ComingSoonNotice loggedIn={!!session?.user} />
+          </div>
+        </section>
       )}
 
-      <Link
-        href="/nearby"
-        className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-body font-medium transition hover:bg-background"
-      >
-        <LocateFixed className="h-4 w-4" />
-        {t("現在地から探す")}
-      </Link>
-
-      <section className="mt-8">
-        <h2 className="text-h3">{t("カテゴリから探す")}</h2>
-        <div className="mt-3">
-          <CategoryGrid />
+      <section className="px-5 py-12 sm:px-6 lg:py-16">
+        <div className="mx-auto max-w-6xl">
+          <SectionHeading eyebrow="Category" title={t("カテゴリから探す")} />
+          <div className="mt-8">
+            <CategoryGrid />
+          </div>
         </div>
       </section>
 
-      <section className="mt-10">
-        <h2 className="text-h3">{t("エリアから探す")}</h2>
-        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {AREAS.map((a) => (
-            <Link
-              key={a.value}
-              href={`/areas/${a.value}`}
-              className="rounded-lg border border-border bg-card px-3 py-3 text-center text-body font-bold transition hover:border-foreground/30"
-            >
-              {t(a.ja)}
-            </Link>
-          ))}
+      <section className="border-t border-border bg-background-alt px-5 py-12 sm:px-6 lg:py-16">
+        <div className="mx-auto max-w-6xl">
+          <SectionHeading eyebrow="Area" title={t("エリアから探す")} />
+          <ul className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+            {AREAS.map((a) => {
+              const name = t(a.ja);
+              const latin = latinLabel(name, a.en);
+              return (
+                <li key={a.value} className="border-b border-border">
+                  <Link href={`/areas/${a.value}`} className="group flex items-baseline gap-2.5 py-3.5 pr-3">
+                    <span className="shrink-0 whitespace-nowrap text-body font-bold underline-offset-4 group-hover:underline">{name}</span>
+                    {latin && <span className="eyebrow hidden min-w-0 truncate text-muted sm:inline">{latin}</span>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </section>
-
-      <div className="mt-10 text-center">
-        <Link
-          href="/coupons?area=all"
-          className="inline-block py-2 text-body text-muted underline underline-offset-4 hover:text-foreground"
-        >
-          {t("すべてのクーポンを見る")}
-        </Link>
-      </div>
     </main>
   );
 }
@@ -231,9 +266,9 @@ async function FilteredCouponList({ raw }: { raw: RawCouponListParams }) {
   if (error) {
     Sentry.captureException(new Error(`coupon list query failed (${error.code ?? "no-code"})`));
     return (
-      <main className="mx-auto max-w-4xl px-6 py-10">
-        <h1 className="text-h1 font-display tracking-tight">{t("クーポンを探す")}</h1>
-        <div className="mt-8">
+      <main>
+        <PageHeader eyebrow="Coupons" title={t("クーポンを探す")} />
+        <div className="mx-auto max-w-6xl px-5 py-8 sm:px-6">
           <EmptyState
             message={t("クーポンを読み込めませんでした。時間をおいてもう一度お試しください。")}
             ctaLabel={t("もう一度読み込む")}
@@ -269,166 +304,166 @@ async function FilteredCouponList({ raw }: { raw: RawCouponListParams }) {
     for (const [couponId, n] of counted) issuedCount.set(couponId, n);
   }
 
-  const chip = (active: boolean) =>
-    `flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
-      active
-        ? "btn-glossy border-transparent text-primary-foreground"
-        : "border-border text-muted hover:border-foreground/30 hover:text-foreground"
-    }`;
-
   const currentCategory = CATEGORIES.find((c) => c.value === category);
   const currentArea = AREAS.find((a) => a.value === area);
-  const pagerLink =
-    "rounded-lg border border-border px-4 py-2 text-body font-medium text-foreground transition hover:border-foreground/30";
-  const pagerOff = "rounded-lg border border-border px-4 py-2 text-body font-medium text-muted opacity-40";
+  // 칩 줄: 모바일에서는 가로로 미는 한 줄, 넓은 화면에서는 줄바꿈. 왼쪽에 줄 이름을 둔다.
+  const chipRow =
+    "-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0";
+  const rowLabel = "text-label font-bold text-muted sm:w-20 sm:shrink-0 sm:pt-2";
+
+  const heading = keyword
+    ? t("「{keyword}」の検索結果", { keyword })
+    : currentCategory || currentArea
+      ? `${currentCategory ? t(currentCategory.ja) : ""}${currentCategory && currentArea ? t(" ・ ") : ""}${currentArea ? t(currentArea.ja) : ""}`
+      : t("すべてのクーポン");
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <Link
-        href="/coupons"
-        className="-my-2 inline-flex items-center gap-1 py-2 text-body text-muted hover:text-foreground"
+    <main>
+      <PageHeader
+        eyebrow="Coupons"
+        title={heading}
+        back={{ href: "/coupons", label: t("カテゴリ・エリア選択に戻る") }}
+        lead={total > 0 ? t("{n}件", { n: total }) : undefined}
       >
-        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        {t("カテゴリ・エリア選択に戻る")}
-      </Link>
-
-      <h1 className="text-h1 font-display mt-3 tracking-tight">
-        {keyword ? t("「{keyword}」の検索結果", { keyword }) : null}
-        {!keyword && currentCategory ? t(currentCategory.ja) : null}
-        {!keyword && currentCategory && currentArea ? t(" ・ ") : null}
-        {!keyword && currentArea ? t(currentArea.ja) : null}
-        {!keyword && !currentCategory && !currentArea && t("すべてのクーポン")}
-      </h1>
-      {total > 0 && <p className="mt-1 text-caption text-muted">{t("{n}件", { n: total })}</p>}
-
-      <form action="/coupons" className="relative mt-4">
-        {category && <input type="hidden" name="category" value={category} />}
-        {area && <input type="hidden" name="area" value={area} />}
-        {sort !== "new" && <input type="hidden" name="sort" value={sort} />}
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-        <input
-          type="text"
-          name="q"
-          defaultValue={keyword}
-          placeholder={t("店舗名やクーポン名で検索")}
-          className="w-full rounded-lg border border-border bg-card py-2.5 pl-11 pr-4 text-body outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-        />
-      </form>
-
-      {/* モバイルでは横スクロールの1行にして、絞り込みで画面が埋まりクーポンが下に押し出されないようにする */}
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1 -mx-6 px-6 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0" role="group" aria-label={t("カテゴリ")}>
-        <Link href={hrefFor({ category: undefined, page: 1 })} className={chip(!category)}>
-          {t("すべて")}
-        </Link>
-        {CATEGORIES.map((c) => {
-          const Icon = CATEGORY_ICONS[c.value];
-          return (
-            <Link
-              key={c.value}
-              href={hrefFor({ category: c.value, page: 1 })}
-              className={chip(category === c.value)}
-              aria-current={category === c.value ? "true" : undefined}
-            >
-              <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />
-              {t(c.ja)}
-            </Link>
-          );
-        })}
-      </div>
-
-      <div className="mt-2 flex gap-2 overflow-x-auto pb-1 -mx-6 px-6 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0" role="group" aria-label={t("エリア")}>
-        <Link href={hrefFor({ area: undefined, page: 1 })} className={chip(!area)}>
-          {t("全エリア")}
-        </Link>
-        {AREAS.map((a) => (
-          <Link
-            key={a.value}
-            href={hrefFor({ area: a.value, page: 1 })}
-            className={chip(area === a.value)}
-            aria-current={area === a.value ? "true" : undefined}
+        <div className="mt-5">
+          <SearchBox
+            label={t("クーポンを検索")}
+            placeholder={t("店舗名やクーポン名で検索")}
+            submitLabel={t("検索")}
+            defaultValue={keyword}
           >
-            {t(a.ja)}
-          </Link>
-        ))}
+            {category && <input type="hidden" name="category" value={category} />}
+            {area && <input type="hidden" name="area" value={area} />}
+            {sort !== "new" && <input type="hidden" name="sort" value={sort} />}
+          </SearchBox>
+        </div>
+      </PageHeader>
+
+      {/* 絞り込み — モバイルでは横スクロールの1行にして、絞り込みで画面が埋まりクーポンが下に押し出されないようにする */}
+      <div className="border-b border-border bg-background-alt">
+        <div className="mx-auto max-w-6xl space-y-3 px-5 py-4 sm:px-6 sm:py-5">
+          <div className="sm:flex sm:gap-4">
+            <p className={rowLabel}>{t("カテゴリ")}</p>
+            <div className={`mt-1.5 sm:mt-0 ${chipRow}`} role="group" aria-label={t("カテゴリ")}>
+              <Link href={hrefFor({ category: undefined, page: 1 })} className="chip" aria-current={!category ? "true" : undefined}>
+                {t("すべて")}
+              </Link>
+              {CATEGORIES.map((c) => (
+                <Link
+                  key={c.value}
+                  href={hrefFor({ category: c.value, page: 1 })}
+                  className="chip"
+                  aria-current={category === c.value ? "true" : undefined}
+                >
+                  {t(c.ja)}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="sm:flex sm:gap-4">
+            <p className={rowLabel}>{t("エリア")}</p>
+            <div className={`mt-1.5 sm:mt-0 ${chipRow}`} role="group" aria-label={t("エリア")}>
+              <Link href={hrefFor({ area: undefined, page: 1 })} className="chip" aria-current={!area ? "true" : undefined}>
+                {t("全エリア")}
+              </Link>
+              {AREAS.map((a) => (
+                <Link
+                  key={a.value}
+                  href={hrefFor({ area: a.value, page: 1 })}
+                  className="chip"
+                  aria-current={area === a.value ? "true" : undefined}
+                >
+                  {t(a.ja)}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="sm:flex sm:gap-4">
+            <p className={rowLabel}>{t("並び替え")}</p>
+            <div className={`mt-1.5 sm:mt-0 ${chipRow}`} role="group" aria-label={t("並び替え")}>
+              {COUPON_SORTS.map((s) => (
+                <Link
+                  key={s.value}
+                  href={hrefFor({ sort: s.value, page: 1 })}
+                  className="chip"
+                  aria-current={sort === s.value ? "true" : undefined}
+                >
+                  {t(s.ja)}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={t("並び替え")}>
-        <span className="text-caption text-muted">{t("並び替え")}</span>
-        {COUPON_SORTS.map((s) => (
-          <Link key={s.value} href={hrefFor({ sort: s.value, page: 1 })} className={chip(sort === s.value)} aria-current={sort === s.value ? "true" : undefined}>
-            {t(s.ja)}
-          </Link>
-        ))}
+      <div className="mx-auto max-w-6xl px-5 py-8 sm:px-6 lg:py-12">
+        {coupons.length ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+            {coupons.map((coupon) => {
+              const remaining =
+                coupon.quantity_limit != null
+                  ? Math.max(0, coupon.quantity_limit - (issuedCount.get(coupon.id) ?? 0))
+                  : null;
+              return (
+                <CouponCard
+                  key={coupon.id}
+                  href={`/coupons/${coupon.id}`}
+                  category={coupon.stores.category as (typeof CATEGORIES)[number]["value"]}
+                  area={coupon.stores.area as (typeof AREAS)[number]["value"]}
+                  storeName={coupon.stores.name}
+                  benefit={coupon.title}
+                  memberOnly={coupon.member_only}
+                  popularWithJapanese={coupon.stores.popular_with_japanese}
+                  urgent={isUrgentDeadline(coupon.valid_to)}
+                  daysLeft={daysUntil(coupon.valid_to)}
+                  stock={remaining !== null ? { remaining } : undefined}
+                />
+              );
+            })}
+          </div>
+        ) : /* 絞り込みなしで0件 = まだ公開中のクーポンがない。絞り込みありで0件 = 条件に合うものがない。言い分ける */
+        category || area || keyword ? (
+          <EmptyState
+            message={t("条件に合うクーポンがありません。")}
+            ctaLabel={t("すべてのクーポンを見る")}
+            ctaHref={couponListHref({})}
+          />
+        ) : (
+          <EmptyState
+            message={t("クーポンは現在準備中です。提携店舗の準備ができ次第、順次公開します。")}
+            ctaLabel={t("ご利用ガイドを見る")}
+            ctaHref="/guide"
+          />
+        )}
+
+        {pages > 1 && (
+          <nav aria-label={t("ページ送り")} className="mt-10 flex items-center justify-between gap-4 border-t border-foreground pt-4">
+            {page > 1 ? (
+              <Link href={hrefFor({ page: page - 1 })} rel="prev" className="btn btn-quiet btn-sm">
+                {t("前へ")}
+              </Link>
+            ) : (
+              <span className="btn btn-quiet btn-sm" aria-disabled="true">
+                {t("前へ")}
+              </span>
+            )}
+            <span className="num text-body text-muted">
+              {page} / {pages}
+            </span>
+            {page < pages ? (
+              <Link href={hrefFor({ page: page + 1 })} rel="next" className="btn btn-quiet btn-sm">
+                {t("次へ")}
+              </Link>
+            ) : (
+              <span className="btn btn-quiet btn-sm" aria-disabled="true">
+                {t("次へ")}
+              </span>
+            )}
+          </nav>
+        )}
       </div>
-
-      {coupons.length ? (
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {coupons.map((coupon) => {
-            const remaining =
-              coupon.quantity_limit != null
-                ? Math.max(0, coupon.quantity_limit - (issuedCount.get(coupon.id) ?? 0))
-                : null;
-            return (
-              <CouponCard
-                key={coupon.id}
-                href={`/coupons/${coupon.id}`}
-                category={coupon.stores.category as (typeof CATEGORIES)[number]["value"]}
-                area={coupon.stores.area as (typeof AREAS)[number]["value"]}
-                storeName={coupon.stores.name}
-                benefit={coupon.title}
-                memberOnly={coupon.member_only}
-                popularWithJapanese={coupon.stores.popular_with_japanese}
-                urgent={isUrgentDeadline(coupon.valid_to)}
-                daysLeft={daysUntil(coupon.valid_to)}
-                stock={remaining !== null ? { remaining } : undefined}
-              />
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mt-8">
-          {/* 絞り込みなしで0件 = まだ公開中のクーポンがない。絞り込みありで0件 = 条件に合うものがない。言い分ける */}
-          {category || area || keyword ? (
-            <EmptyState
-              message={t("条件に合うクーポンがありません。")}
-              ctaLabel={t("すべてのクーポンを見る")}
-              ctaHref={couponListHref({})}
-            />
-          ) : (
-            <EmptyState
-              message={t("クーポンは現在準備中です。提携店舗の準備ができ次第、順次公開します。")}
-              ctaLabel={t("ご利用ガイドを見る")}
-              ctaHref="/guide"
-            />
-          )}
-        </div>
-      )}
-
-      {pages > 1 && (
-        <nav aria-label={t("ページ送り")} className="mt-10 flex items-center justify-center gap-4">
-          {page > 1 ? (
-            <Link href={hrefFor({ page: page - 1 })} rel="prev" className={pagerLink}>
-              {t("前へ")}
-            </Link>
-          ) : (
-            <span className={pagerOff} aria-disabled="true">
-              {t("前へ")}
-            </span>
-          )}
-          <span className="text-body text-muted">
-            {page} / {pages}
-          </span>
-          {page < pages ? (
-            <Link href={hrefFor({ page: page + 1 })} rel="next" className={pagerLink}>
-              {t("次へ")}
-            </Link>
-          ) : (
-            <span className={pagerOff} aria-disabled="true">
-              {t("次へ")}
-            </span>
-          )}
-        </nav>
-      )}
     </main>
   );
 }

@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getT } from "@/i18n/server";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("K-Coupon Japanについて") };
+}
 
 export default async function AboutPage() {
   const t = await getT();
@@ -15,7 +21,7 @@ export default async function AboutPage() {
       body: (
         <>
           {t("正式名称・所在地・連絡先は事業者情報の確定次第こちらに掲載します。お問い合わせは")}
-          <Link href="/support" className="text-primary underline underline-offset-4">
+          <Link href="/support" className="font-bold text-foreground underline underline-offset-4">
             {t("サポートページ")}
           </Link>
           {t("よりご連絡ください。")}
@@ -24,8 +30,9 @@ export default async function AboutPage() {
     },
   ];
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">{t("K-Coupon Japanについて")}</h1>
+    <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 lg:py-14">
+      <p className="eyebrow mb-1.5 text-primary">About</p>
+      <h1 className="text-h1">{t("K-Coupon Japanについて")}</h1>
       <p className="mt-4 text-body-lg text-foreground/80">
         {t("K-Coupon Japanは、韓国を旅行する日本人旅行者向けのクーポンサービスです。明洞・弘大・江南・聖水など人気エリアのグルメ・美容・ショッピング・観光などのお得なクーポンを、日本語でかんたんに探して韓国滞在中にそのまま使えることを目指して開発しています。")}
       </p>

@@ -1,30 +1,14 @@
-import { todayKST } from "@/lib/date";
+import { todayKST, dateKST, isBeforeStart } from "@/lib/date";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import {
-  Heart,
-  Languages,
-  CalendarClock,
-  CheckCircle2,
-  Lock,
-  MapPin,
-  Clock,
-  PhoneCall,
-  Info,
-  Flame,
-  Timer,
-  Users,
-  Star,
-  Trash2,
-} from "lucide-react";
+import { Heart, CheckCircle2, MapPin, Star, Trash2 } from "lucide-react";
 import { auth } from "@/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getIsAdmin } from "@/lib/admin";
 import { CATEGORIES, AREAS } from "@/lib/taxonomy";
-import { CATEGORY_ICONS, AreaIcon } from "@/lib/taxonomy-icons";
 import { CATEGORY_IMAGES } from "@/lib/taxonomy-images";
 import { daysUntil, isUrgentDeadline } from "@/lib/urgency";
 import { isOpenNow } from "@/lib/business-hours";
@@ -33,6 +17,7 @@ import { computeReissueKey } from "@/lib/reissue";
 import { storeMapUrl } from "@/lib/map-link";
 import { issueCoupon, toggleFavorite, deleteReview } from "./actions";
 import { SubmitButton } from "@/components/submit-button";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { ReviewForm } from "./review-form";
 import { ViewTracker } from "./view-tracker";
 import { QrFullscreenButton } from "@/components/coupon-qr";
@@ -196,6 +181,8 @@ export default async function CouponDetailPage({
   const remaining = coupon.quantity_limit != null ? coupon.quantity_limit - issuedCount : null;
   const isSoldOut = remaining !== null && remaining <= 0;
   const isExpired = coupon.valid_to < todayKST();
+  // GET은 미리 할 수 있지만 매장에서는 시작일부터 쓸 수 있다 — 상세 화면에서도 그 사실을 알린다.
+  const notStarted = isBeforeStart(coupon.valid_from, todayKST());
   const isUnavailable = !coupon.is_active || !store.is_active;
   const urgent = isUrgentDeadline(coupon.valid_to);
   const daysLeft = daysUntil(coupon.valid_to);
@@ -272,7 +259,6 @@ export default async function CouponDetailPage({
 
   const category = CATEGORIES.find((c) => c.value === store.category);
   const area = AREAS.find((a) => a.value === store.area);
-  const CategoryIcon = category ? CATEGORY_ICONS[category.value] : null;
   const discountRate =
     coupon.regular_price && coupon.discounted_price
       ? Math.round((1 - coupon.discounted_price / coupon.regular_price) * 100)
@@ -282,365 +268,346 @@ export default async function CouponDetailPage({
   const jpyRate = await getKrwToJpyRate();
   const shareTitle = `${store.name}｜${coupon.title}`;
 
+  // 상태별 버튼·안내. PC는 쿠폰 상자 안에, 모바일은 화면 아래 고정 띠에 같은 내용을 둔다.
+  const statusLine = "border border-border bg-background-alt px-4 py-3 text-center text-body font-bold";
+  const cta = alreadyIssued ? (
+    <div className="flex flex-col gap-2">
+      {issueResult === "done" && (
+        <p role="status" className="flex items-center gap-2 text-body font-bold text-success">
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {t("クーポンをGETしました")}
+        </p>
+      )}
+      {usedThisCycle ? (
+        <p className={`${statusLine} text-success`}>{t("利用済み")}</p>
+      ) : isExpired ? (
+        <p className={`${statusLine} text-muted`}>{t("有効期限が終了しました")}</p>
+      ) : isUnavailable ? (
+        <p className={`${statusLine} text-muted`}>{t("現在ご利用いただけません")}</p>
+      ) : issueId ? (
+        // 매장 계산대에서 바로 보여 줄 수 있게, 마이페이지에 가지 않아도 여기서 QR을 크게 띄운다
+        <QrFullscreenButton code={issueId} storeName={store.name} title={coupon.title} variant="primary" label={t("お店でQRを見せる")} />
+      ) : null}
+      <Link href="/mypage" className="text-center text-caption font-bold text-muted underline underline-offset-4 hover:text-foreground">
+        {t("マイページで見る")}
+      </Link>
+    </div>
+  ) : isUnavailable ? (
+    <p className={`${statusLine} text-muted`}>{t("現在ご利用いただけません")}</p>
+  ) : isExpired ? (
+    <p className={`${statusLine} text-muted`}>{t("有効期限が終了しました")}</p>
+  ) : isSoldOut ? (
+    <p className={`${statusLine} text-muted`}>{t("先着順の受付は終了しました")}</p>
+  ) : (
+    <form action={issueCoupon.bind(null, id)}>
+      {(issue === "unavailable" || issueResult === "failed") && (
+        <p role="alert" className="mb-2 border border-primary px-3 py-2 text-caption text-primary">
+          {t("ただいまこのクーポンを発行できません。しばらくしてからもう一度お試しください。")}
+        </p>
+      )}
+      <SubmitButton pendingLabel={t("処理中…")} className="btn btn-primary btn-lg w-full disabled:cursor-wait">
+        {t("無料でGET")}
+      </SubmitButton>
+    </form>
+  );
+
+  const infoRow = "grid grid-cols-[5.5rem_1fr] gap-x-4 border-b border-border py-3.5 text-body";
+  const iconButton =
+    "flex h-10 w-10 shrink-0 items-center justify-center border border-border bg-card text-foreground transition-colors hover:border-foreground";
+
   return (
-    <main className="mx-auto max-w-md px-6 pb-10 pt-0">
+    <main>
       <ViewTracker couponId={id} />
 
-      {/* 写真バナー — カード一覧と同じカテゴリ写真を使い、実店舗の写真がなくても
-          「アイコンだけ」より商品として魅力的に見えるようにする */}
-      <div className="relative -mx-6 aspect-[16/10] w-[calc(100%+3rem)] overflow-hidden bg-primary/10 sm:mx-0 sm:w-full sm:rounded-b-3xl">
-        {CATEGORY_IMAGES[store.category] && (
-          <Image
-            src={CATEGORY_IMAGES[store.category]}
-            alt=""
-            fill
-            priority
-            sizes="(min-width: 448px) 448px, 100vw"
-            className="object-cover"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/5 to-black/0" />
-
-        <span className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-primary shadow-soft">
-          {CategoryIcon && <CategoryIcon className="h-5 w-5" strokeWidth={2.25} />}
-        </span>
-
-        <div className="absolute right-4 top-4 flex items-center gap-2">
-          <ShareButton title={shareTitle} url={`${SITE_URL}/coupons/${id}`} />
-          {session?.user && (
-            <form action={toggleFavorite.bind(null, id)}>
-              <button
-                type="submit"
-                aria-label={isFavorited ? t("お気に入りから外す") : t("お気に入りに追加")}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full backdrop-blur-sm transition focus-visible:ring-4 focus-visible:ring-white/40 ${
-                  isFavorited ? "bg-primary text-white" : "bg-white/80 text-foreground hover:bg-white"
-                }`}
-              >
-                <Heart className="h-5 w-5" fill={isFavorited ? "currentColor" : "none"} strokeWidth={2} />
-              </button>
-            </form>
-          )}
-        </div>
-
-        <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-4">
-          <div className="min-w-0">
-            <p className="flex flex-wrap items-center gap-1 text-caption text-white/85">
-              <span>{t(category?.ja)}</span>
-              <span>{t("・")}</span>
-              <span className="flex items-center gap-0.5">
-                <AreaIcon className="h-3 w-3" />
-                {t(area?.ja)}
-              </span>
-            </p>
-            <h1 className="mt-0.5 break-words text-h1 text-white">{store.name}</h1>
-          </div>
-          {/* 매장 사진 기능이 생기기 전까지는 모든 매장이 카테고리 사진을 쓴다 — 그 매장의 실제 사진으로 오해하지 않게 표시 */}
-          {CATEGORY_IMAGES[store.category] && <span className="shrink-0 text-label text-white/75">{t("写真はイメージです")}</span>}
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {coupon.member_only && (
-          <span className="flex items-center gap-0.5 rounded-full bg-primary/10 px-2 py-0.5 text-caption text-primary">
-            <Lock className="h-2.5 w-2.5" />
-            {t("会員限定")}
-          </span>
-        )}
-        {store.popular_with_japanese && (
-          <span className="flex items-center gap-0.5 rounded-full bg-orange-500/10 px-2 py-0.5 text-caption font-medium text-orange-500">
-            <Flame className="h-2.5 w-2.5" />
-            {t("日本人に人気")}
-          </span>
-        )}
-        {avgRating !== null && (
-          <span className="flex items-center gap-1 text-caption text-muted">
-            <Star className="h-3.5 w-3.5 text-primary" fill="currentColor" strokeWidth={0} />
-            <span className="font-semibold text-foreground">{avgRating.toFixed(1)}</span>
-            <span>({t("{n}件の口コミ", { n: reviews.length })})</span>
-          </span>
-        )}
-      </div>
-
-      <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card shadow-elevated">
-          <div className="bg-primary/10 px-5 py-4">
-            <p className="text-2xl font-extrabold tracking-tight text-primary">{coupon.title}</p>
-            <p className="mt-0.5 text-sm font-medium text-foreground/70">{coupon.discount_info}</p>
-            {(urgent || remaining !== null) && (
-              <p className="mt-2 flex flex-wrap items-center gap-1.5">
-                {urgent && (
-                  <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
-                    <Timer className="h-3 w-3" />
-                    {daysLeft <= 0 ? t("本日締切") : t("あと{daysLeft}日", { daysLeft })}
-                  </span>
-                )}
-                {remaining !== null && (
-                  <span
-                    className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
-                      isSoldOut
-                        ? "bg-border text-muted"
-                        : "bg-orange-500/15 text-orange-500"
-                    }`}
-                  >
-                    <Users className="h-3 w-3" />
-                    {isSoldOut ? t("配布終了しました") : t("残り{remaining}枚", { remaining })}
-                  </span>
-                )}
-              </p>
-            )}
-            {(coupon.regular_price || coupon.discounted_price) && (
+      <div className="mx-auto max-w-6xl lg:grid lg:grid-cols-12 lg:gap-x-12 lg:px-6 lg:pb-20 lg:pt-8">
+        {/* ---- 写真・店舗名 ---- カード一覧と同じカテゴリ写真を使う（実店舗の写真ではない） */}
+        <div className="lg:col-span-7">
+          <div className="relative aspect-[3/2] w-full overflow-hidden bg-background-alt">
+            {CATEGORY_IMAGES[store.category] && (
               <>
-                <p className="mt-1.5 flex items-center gap-2">
-                  {coupon.regular_price && (
-                    <span className="text-sm text-muted line-through">
-                      ₩{coupon.regular_price.toLocaleString()}
-                    </span>
-                  )}
-                  {coupon.discounted_price && (
-                    <span className="text-lg font-bold">₩{coupon.discounted_price.toLocaleString()}</span>
-                  )}
-                  {discountRate !== null && (
-                    <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
-                      -{discountRate}%
-                    </span>
-                  )}
-                </p>
-                {jpyRate && coupon.discounted_price && (
-                  <p className="text-caption text-muted">
-                    {t("約{price}", { price: formatJpy(coupon.discounted_price, jpyRate) })}
-                  </p>
-                )}
+                <Image
+                  src={CATEGORY_IMAGES[store.category]}
+                  alt=""
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 640px, 100vw"
+                  className="object-cover"
+                />
+                {/* 매장 사진 기능이 생기기 전까지는 모든 매장이 카테고리 사진을 쓴다 — 그 매장의 실제 사진으로 오해하지 않게 표시 */}
+                <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/45 to-transparent" />
+                <span className="absolute bottom-2 right-3 text-label text-white/90">{t("写真はイメージです")}</span>
               </>
             )}
           </div>
-          <div className="flex flex-col gap-2 px-5 py-4 text-sm">
-            <p className="flex items-center gap-2 text-muted">
-              <CalendarClock className="h-4 w-4 shrink-0" />
-              {t("利用期間: ")}{coupon.valid_from} 〜 {coupon.valid_to}
-            </p>
-            {coupon.usage_condition && (
-              <p className="flex items-center gap-2 text-muted">
-                <Info className="h-4 w-4 shrink-0" />
-                {coupon.usage_condition}
-              </p>
-            )}
-            {store.address && (
-              <p className="flex items-center gap-2 text-muted">
-                <MapPin className="h-4 w-4 shrink-0" />
-                {store.address}
-              </p>
-            )}
-            {mapHref && (
-              <a
-                href={mapHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 font-medium text-primary underline underline-offset-4"
-              >
-                <MapPin className="h-4 w-4 shrink-0" />
-                {t("地図で見る（Googleマップ）")}
-              </a>
-            )}
-            {store.business_hours && (
-              <p className="flex items-center gap-2 text-muted">
-                <Clock className="h-4 w-4 shrink-0" />
-                {store.business_hours}
-                {openNow !== null && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      openNow ? "bg-success/10 text-success" : "bg-border text-muted"
-                    }`}
-                  >
-                    {openNow ? t("営業中") : t("営業時間外")}
+
+          <div className="px-5 pt-5 sm:px-6 lg:px-0 lg:pt-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-caption text-muted">
+                  {t(category?.ja)}
+                  {area && ` / ${t(area.ja)}`}
+                </p>
+                <h1 className="text-h1 mt-1 break-words">{store.name}</h1>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <ShareButton title={shareTitle} url={`${SITE_URL}/coupons/${id}`} />
+                {session?.user && (
+                  <form action={toggleFavorite.bind(null, id)}>
+                    <button
+                      type="submit"
+                      aria-label={isFavorited ? t("お気に入りから外す") : t("お気に入りに追加")}
+                      aria-pressed={isFavorited}
+                      className={`${iconButton} ${isFavorited ? "border-primary text-primary" : ""}`}
+                    >
+                      <Heart className="h-5 w-5" fill={isFavorited ? "currentColor" : "none"} strokeWidth={1.9} aria-hidden="true" />
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+
+            {(coupon.member_only || store.popular_with_japanese || store.line_available || avgRating !== null) && (
+              <p className="mt-3 flex flex-wrap items-center gap-1.5">
+                {coupon.member_only && <span className="tag text-foreground">{t("会員限定")}</span>}
+                {store.popular_with_japanese && <span className="tag text-foreground">{t("日本人に人気")}</span>}
+                {store.line_available && <span className="tag text-success">{t("日本語対応可能")}</span>}
+                {avgRating !== null && (
+                  <span className="ml-1 flex items-center gap-1 text-caption text-muted">
+                    <Star className="h-3.5 w-3.5 text-primary" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                    <span className="num text-foreground">{avgRating.toFixed(1)}</span>
+                    <span>({t("{n}件の口コミ", { n: reviews.length })})</span>
                   </span>
                 )}
               </p>
             )}
-            {store.reservation_info && (
-              <p className="flex items-center gap-2 text-muted">
-                <PhoneCall className="h-4 w-4 shrink-0" />
-                {store.reservation_info}
-              </p>
-            )}
-            {store.line_available && (
-              <p className="flex items-center gap-2 text-success">
-                <Languages className="h-4 w-4 shrink-0" />
-                {t("日本語対応可能")}
-              </p>
-            )}
           </div>
         </div>
-        <AutoTranslatedNote />
 
-      {store.category === "medical" && (
-        <div className="mt-4 flex gap-2 rounded-2xl border border-border bg-card px-4 py-3.5 text-xs leading-relaxed text-muted">
-          <Info className="h-4 w-4 shrink-0 text-primary" />
-          <p>
-            <span className="block font-bold text-foreground">{t("医療サービスについて")}</span>
-            {t("掲載情報は、特定の診断・治療・施術を医学的に推奨するものではありません。施術の効果・リスク・副作用・適応には個人差があります。施術を受ける前に、医療機関から十分な説明を受けてください。")}
-          </p>
+        {/* ---- クーポン ---- PC는 오른쪽에 붙어 따라오고, 모바일은 매장명 바로 아래 */}
+        <div className="mt-6 px-5 sm:px-6 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:px-0">
+          <div className="lg:sticky lg:top-24">
+            <section aria-label={t("クーポン")} className="border border-foreground bg-card">
+              <div className="p-5 lg:p-6">
+                <p className="eyebrow text-primary">Coupon</p>
+                <p className="font-display mt-2 text-[1.5rem] font-bold leading-snug lg:text-[1.75rem]">{coupon.title}</p>
+                {coupon.discount_info && <p className="mt-1.5 text-body text-foreground/80">{coupon.discount_info}</p>}
+
+                {(urgent || remaining !== null) && (
+                  <p className="mt-3 flex flex-wrap items-center gap-1.5">
+                    {urgent && (
+                      <span className="tag tag-solid">{daysLeft <= 0 ? t("本日締切") : t("あと{daysLeft}日", { daysLeft })}</span>
+                    )}
+                    {remaining !== null && (
+                      <span className={`tag ${isSoldOut ? "text-muted" : "text-primary"}`}>
+                        {isSoldOut ? t("配布終了しました") : t("残り{remaining}枚", { remaining })}
+                      </span>
+                    )}
+                  </p>
+                )}
+
+                {(coupon.regular_price || coupon.discounted_price) && (
+                  <div className="mt-4 border-t border-border pt-4">
+                    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      {coupon.discounted_price && (
+                        <span className="num text-[1.75rem] leading-none">₩{coupon.discounted_price.toLocaleString()}</span>
+                      )}
+                      {coupon.regular_price && (
+                        <span className="num text-body font-normal text-muted line-through">₩{coupon.regular_price.toLocaleString()}</span>
+                      )}
+                      {discountRate !== null && <span className="tag tag-solid">-{discountRate}%</span>}
+                    </p>
+                    {jpyRate && coupon.discounted_price && (
+                      <p className="mt-1 text-caption text-muted">{t("約{price}", { price: formatJpy(coupon.discounted_price, jpyRate) })}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {notStarted && (
+                <p className="mx-5 mb-4 border-l-2 border-foreground pl-3 text-caption lg:mx-6">
+                  {t("このクーポンは{date}から利用できます。", { date: coupon.valid_from })}
+                </p>
+              )}
+
+              <dl className="border-t border-dashed border-foreground/40 px-5 py-1 lg:px-6">
+                <div className="grid grid-cols-[5.5rem_1fr] gap-x-4 py-3 text-caption">
+                  <dt className="font-bold text-muted">{t("利用期間")}</dt>
+                  <dd className="num font-normal">
+                    {coupon.valid_from} 〜 {coupon.valid_to}
+                  </dd>
+                </div>
+                {coupon.usage_condition && (
+                  <div className="grid grid-cols-[5.5rem_1fr] gap-x-4 border-t border-border py-3 text-caption">
+                    <dt className="font-bold text-muted">{t("利用条件")}</dt>
+                    <dd>{coupon.usage_condition}</dd>
+                  </div>
+                )}
+              </dl>
+
+              <div className="hidden border-t border-border p-6 lg:block">{cta}</div>
+            </section>
+            <AutoTranslatedNote />
+          </div>
         </div>
-      )}
 
-      <div className="mt-4 rounded-xl border border-border bg-card px-4 py-3.5 text-caption text-muted">
-        <p className="text-body font-bold text-foreground">{t("ご利用方法")}</p>
-        <ol className="mt-1.5 list-decimal space-y-1 pl-4">
-          <li>
-            {t("「無料でGET」を押してクーポンを取得します。")}
-            {!session?.user && t("（ログインまたは会員登録が必要です）")}
-          </li>
-          <li>{t("マイページに表示されるQRコード（またはコード）を、お店で提示してください。")}</li>
-          <li>
-            {t("{first}{second}", {
-              first: t("利用期間と利用条件をご確認のうえ、ご利用ください。"),
-              second: coupon.reusable_after_days
-                ? t("このクーポンは{reusable_after_days}日ごとに再取得できます。", { reusable_after_days: coupon.reusable_after_days })
-                : t("お一人様1回までご利用いただけます。"),
-            })}
-          </li>
-        </ol>
-        <p className="mt-2">
-          {t("ご不明な点やトラブルがあった場合は、")}
-          <Link href="/support" className="font-medium text-primary underline underline-offset-4">
-            {t("お問い合わせ")}
-          </Link>
-          {t("からご連絡ください。")}
-        </p>
+        {/* ---- 店舗情報・ご利用方法・口コミ ---- */}
+        <div className="px-5 pb-4 sm:px-6 lg:col-span-7 lg:px-0 lg:pb-0">
+          {store.category === "medical" && (
+            <div className="mt-8 border-l-2 border-foreground bg-background-alt px-4 py-3.5 text-caption text-foreground/80">
+              <p className="font-bold text-foreground">{t("医療サービスについて")}</p>
+              <p className="mt-1">
+                {t("掲載情報は、特定の診断・治療・施術を医学的に推奨するものではありません。施術の効果・リスク・副作用・適応には個人差があります。施術を受ける前に、医療機関から十分な説明を受けてください。")}
+              </p>
+            </div>
+          )}
+
+          {(store.address || mapHref || store.business_hours || store.reservation_info) && (
+            <section className="mt-10">
+              <h2 className="text-h3 border-b border-foreground pb-2.5">{t("店舗情報")}</h2>
+              <dl>
+                {(store.address || mapHref) && (
+                  <div className={infoRow}>
+                    <dt className="text-caption font-bold text-muted">{t("住所")}</dt>
+                    <dd>
+                      {store.address && <p>{store.address}</p>}
+                      {mapHref && (
+                        <p className={store.address ? "mt-1.5" : ""}>
+                          <a href={mapHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold">
+                            <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="underline underline-offset-4">{t("地図で見る（Googleマップ）")}</span>
+                          </a>
+                        </p>
+                      )}
+                    </dd>
+                  </div>
+                )}
+                {store.business_hours && (
+                  <div className={infoRow}>
+                    <dt className="text-caption font-bold text-muted">{t("営業時間")}</dt>
+                    <dd className="flex flex-wrap items-center gap-2">
+                      <span>{store.business_hours}</span>
+                      {openNow !== null && (
+                        <span className={`tag ${openNow ? "text-success" : "text-muted"}`}>{openNow ? t("営業中") : t("営業時間外")}</span>
+                      )}
+                    </dd>
+                  </div>
+                )}
+                {store.reservation_info && (
+                  <div className={infoRow}>
+                    <dt className="text-caption font-bold text-muted">{t("予約")}</dt>
+                    <dd>{store.reservation_info}</dd>
+                  </div>
+                )}
+              </dl>
+            </section>
+          )}
+
+          <section className="mt-10">
+            <h2 className="text-h3 border-b border-foreground pb-2.5">{t("ご利用方法")}</h2>
+            <ol className="text-body">
+              <li className="flex gap-4 border-b border-border py-3.5">
+                <span className="num w-5 shrink-0 text-primary">1</span>
+                <span>
+                  {t("「無料でGET」を押してクーポンを取得します。")}
+                  {!session?.user && t("（ログインまたは会員登録が必要です）")}
+                </span>
+              </li>
+              <li className="flex gap-4 border-b border-border py-3.5">
+                <span className="num w-5 shrink-0 text-primary">2</span>
+                <span>{t("マイページに表示されるQRコード（またはコード）を、お店で提示してください。")}</span>
+              </li>
+              <li className="flex gap-4 border-b border-border py-3.5">
+                <span className="num w-5 shrink-0 text-primary">3</span>
+                <span>
+                  {t("{first}{second}", {
+                    first: t("利用期間と利用条件をご確認のうえ、ご利用ください。"),
+                    second: coupon.reusable_after_days
+                      ? t("このクーポンは{reusable_after_days}日ごとに再取得できます。", { reusable_after_days: coupon.reusable_after_days })
+                      : t("お一人様1回までご利用いただけます。"),
+                  })}
+                </span>
+              </li>
+            </ol>
+            <p className="mt-3 text-caption text-muted">
+              {t("ご不明な点やトラブルがあった場合は、")}
+              <Link href="/support" className="font-bold text-foreground underline underline-offset-4">
+                {t("お問い合わせ")}
+              </Link>
+              {t("からご連絡ください。")}
+            </p>
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-h3 flex items-baseline gap-2 border-b border-foreground pb-2.5">
+              {t("口コミ")}
+              <span className="num text-caption font-normal text-muted">{reviews.length}</span>
+            </h2>
+
+            {canReview && (
+              <div className="mt-4">
+                <ReviewForm storeId={store.id} couponId={id} initialRating={myReview?.rating} initialBody={myReview?.body} />
+              </div>
+            )}
+
+            {reviews.length === 0 ? (
+              <p className="border-b border-border py-8 text-center text-body text-muted">{t("まだ口コミはありません。")}</p>
+            ) : (
+              <ul>
+                {reviews.map((review) => {
+                  const canDelete = session?.user?.id === review.user_id || isAdmin;
+                  return (
+                    <li key={review.id} className="border-b border-border py-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-0.5" role="img" aria-label={`${review.rating} / 5`}>
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`h-4 w-4 ${n <= review.rating ? "text-primary" : "text-border"}`}
+                              fill="currentColor"
+                              strokeWidth={0}
+                              aria-hidden="true"
+                            />
+                          ))}
+                        </div>
+                        {canDelete && (
+                          <form action={deleteReview.bind(null, review.id, id)}>
+                            <ConfirmSubmit
+                              message={t("この口コミを削除しますか？")}
+                              ariaLabel={t("口コミを削除")}
+                              className="-m-2 p-2 text-muted transition-colors hover:text-primary"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </ConfirmSubmit>
+                          </form>
+                        )}
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-body">{review.body}</p>
+                      {review.photo_url && (
+                        <div className="relative mt-3 aspect-video w-full max-w-[240px] overflow-hidden bg-background-alt">
+                          <Image src={review.photo_url} alt="" fill sizes="240px" className="object-cover" />
+                        </div>
+                      )}
+                      <p className="mt-2 text-label text-muted">
+                        {review.users?.nickname ?? t("会員")}
+                        <span className="num ml-2 font-normal">{dateKST(review.created_at)}</span>
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
 
       {/* モバイルでは画面下部に固定して常に見える状態にする（店頭で提示する導線を優先）。
           下部タブバーと同じ --bottom-nav-h を基準にするので、機種によってタブバーの
           高さが変わっても隙間がずれない。 */}
-      <div className="sticky bottom-[var(--bottom-nav-h)] z-10 -mx-6 mt-6 border-t border-border bg-background/95 px-6 py-3 backdrop-blur-md md:static md:mx-0 md:mt-6 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none">
-        <div className="flex items-center gap-3 md:block">
-          {discountRate !== null && (
-            <span className="shrink-0 text-lg font-extrabold text-primary md:hidden">
-              -{discountRate}%
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            {alreadyIssued ? (
-              <div className="flex flex-col gap-2">
-                {issueResult === "done" && (
-                  <p role="status" className="flex items-center gap-2 text-body font-bold text-success">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {t("クーポンをGETしました")}
-                  </p>
-                )}
-                {usedThisCycle ? (
-                  <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-body font-medium text-success">
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    {t("利用済み")}
-                  </p>
-                ) : isExpired ? (
-                  <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-sm font-medium text-muted">
-                    <CalendarClock className="h-4 w-4" />
-                    {t("有効期限が終了しました")}
-                  </p>
-                ) : isUnavailable ? (
-                  <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-sm font-medium text-muted">
-                    <Info className="h-4 w-4" />
-                    {t("現在ご利用いただけません")}
-                  </p>
-                ) : issueId ? (
-                  // 매장 계산대에서 바로 보여 줄 수 있게, 마이페이지에 가지 않아도 여기서 QR을 크게 띄운다
-                  <QrFullscreenButton code={issueId} storeName={store.name} title={coupon.title} variant="primary" label={t("お店でQRを見せる")} />
-                ) : null}
-                <Link href="/mypage" className="text-center text-caption font-medium text-muted underline underline-offset-4 hover:text-foreground">
-                  {t("マイページで見る")}
-                </Link>
-              </div>
-            ) : isUnavailable ? (
-              <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-sm font-medium text-muted md:py-3.5">
-                <Info className="h-4 w-4" />
-                {t("現在ご利用いただけません")}
-              </p>
-            ) : isExpired ? (
-              <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-sm font-medium text-muted md:py-3.5">
-                <CalendarClock className="h-4 w-4" />
-                {t("有効期限が終了しました")}
-              </p>
-            ) : isSoldOut ? (
-              <p className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-center text-sm font-medium text-muted md:py-3.5">
-                <Users className="h-4 w-4" />
-                {t("先着順の受付は終了しました")}
-              </p>
-            ) : (
-              <form action={issueCoupon.bind(null, id)}>
-                {(issue === "unavailable" || issueResult === "failed") && (
-                  <p role="alert" className="mb-2 flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-center text-caption text-muted">
-                    <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {t("ただいまこのクーポンを発行できません。しばらくしてからもう一度お試しください。")}
-                  </p>
-                )}
-                <SubmitButton
-                  pendingLabel={t("処理中…")}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3.5 text-body font-bold text-primary-foreground disabled:cursor-wait disabled:opacity-70"
-                >
-                  {t("無料でGET")}
-                </SubmitButton>
-              </form>
-            )}
-          </div>
+      <div className="sticky bottom-[var(--bottom-nav-h)] z-10 mt-6 border-t border-foreground bg-background px-5 py-3 sm:px-6 lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          {discountRate !== null && <span className="num shrink-0 text-[1.25rem] text-primary">-{discountRate}%</span>}
+          <div className="min-w-0 flex-1">{cta}</div>
         </div>
-      </div>
-
-      <div className="mt-8 flex flex-col gap-3">
-        <h2 className="flex items-center gap-1.5 text-sm font-bold">
-          {t("口コミ")}
-          <span className="text-muted">({reviews.length})</span>
-        </h2>
-
-        {canReview && <ReviewForm storeId={store.id} couponId={id} initialRating={myReview?.rating} initialBody={myReview?.body} />}
-
-        {reviews.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-xs text-muted">
-            {t("まだ口コミはありません。")}
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2.5">
-            {reviews.map((review) => {
-              const canDelete = session?.user?.id === review.user_id || isAdmin;
-              return (
-                <li key={review.id} className="rounded-2xl border border-border bg-card p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <Star
-                          key={n}
-                          className={`h-3.5 w-3.5 ${n <= review.rating ? "text-primary" : "text-border"}`}
-                          fill={n <= review.rating ? "currentColor" : "none"}
-                          strokeWidth={0}
-                        />
-                      ))}
-                    </div>
-                    {canDelete && (
-                      <form action={deleteReview.bind(null, review.id, id)}>
-                        <button
-                          type="submit"
-                          aria-label={t("口コミを削除")}
-                          className="text-muted transition hover:text-primary focus-visible:ring-4 focus-visible:ring-primary/20"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{review.body}</p>
-                  {review.photo_url && (
-                    <div className="relative mt-2 aspect-video w-full max-w-[240px] overflow-hidden rounded-xl bg-border">
-                      <Image src={review.photo_url} alt="" fill sizes="240px" className="object-cover" />
-                    </div>
-                  )}
-                  <p className="mt-2 flex items-center gap-1 text-[11px] text-muted">
-                    <span>{review.users?.nickname ?? t("会員")}</span>
-                    <span>{t("・")}</span>
-                    <span>{new Date(review.created_at).toISOString().slice(0, 10)}</span>
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </div>
     </main>
   );

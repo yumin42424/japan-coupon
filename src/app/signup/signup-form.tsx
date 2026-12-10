@@ -28,7 +28,7 @@ export function SignupForm({
   return (
     <>
       {isRateLimited && (
-        <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-primary/30 bg-primary/5 p-3 text-body text-primary" role="alert">
+        <p className="mt-4 flex items-start gap-1.5 border border-primary p-3 text-body text-primary" role="alert">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           {t("登録の試行回数が多すぎます。しばらくしてからもう一度お試しください。")}
         </p>
@@ -43,7 +43,7 @@ export function SignupForm({
           <button
             type="submit"
             disabled={!canSubmit}
-            className="w-full rounded-lg bg-[#06C755] px-4 py-3 text-body font-semibold text-white shadow-card transition hover:opacity-90 disabled:opacity-40"
+            className="w-full rounded-lg bg-[#06C755] px-4 py-3 text-body font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
           >
             {t("LINEで続ける")}
           </button>
@@ -58,7 +58,7 @@ export function SignupForm({
             <button
               type="submit"
               disabled={!canSubmit}
-              className="w-full rounded-lg border border-border bg-card px-4 py-3 text-body font-semibold text-foreground shadow-card transition hover:bg-background disabled:opacity-40"
+              className="w-full rounded-lg border border-border bg-card px-4 py-3 text-body font-semibold text-foreground transition hover:bg-background disabled:opacity-40"
             >
               {t("Googleで続ける")}
             </button>
@@ -84,7 +84,7 @@ export function SignupForm({
             type="email"
             name="email"
             required
-            className="rounded-xl border border-border bg-card px-3.5 py-2.5 font-normal outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className="field"
             placeholder="you@example.com"
           />
         </label>
@@ -98,7 +98,7 @@ export function SignupForm({
             name="password"
             required
             minLength={8}
-            className="rounded-xl border border-border bg-card px-3.5 py-2.5 font-normal outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className="field"
             placeholder={t("8文字以上")}
           />
         </label>
@@ -112,11 +112,11 @@ export function SignupForm({
             name="nickname"
             required
             maxLength={30}
-            className="rounded-xl border border-border bg-card px-3.5 py-2.5 font-normal outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className="field"
           />
         </label>
 
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5 text-body">
+        <div className="flex flex-col gap-2 border border-border bg-card p-3.5 text-body">
           <label className="flex cursor-pointer items-start gap-2.5 py-1">
             <input
               type="checkbox"
@@ -182,7 +182,7 @@ export function SignupForm({
         <button
           type="submit"
           disabled={pending || !canSubmit}
-          className="btn-glossy mt-2 rounded-lg px-4 py-3 text-body font-bold text-primary-foreground transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50 disabled:shadow-none"
+          className="btn btn-primary mt-2"
         >
           {pending ? t("登録中...") : t("無料会員登録")}
         </button>
@@ -192,7 +192,7 @@ export function SignupForm({
         {t("既にアカウントをお持ちですか？")}{" "}
         <Link
           href={callbackUrl ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/login"}
-          className="font-medium text-primary underline underline-offset-4"
+          className="font-bold text-foreground underline underline-offset-4"
         >
           {t("ログイン")}
         </Link>

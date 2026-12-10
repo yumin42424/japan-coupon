@@ -23,8 +23,9 @@ export default async function WritePostPage({
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">
+    <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 lg:py-14">
+      <p className="eyebrow mb-1.5 text-primary">Community</p>
+      <h1 className="text-h1">
         {t("投稿する")}
       </h1>
       <div className="mt-6">

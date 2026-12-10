@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { LocateFixed, AlertCircle } from "lucide-react";
+import { LocateFixed } from "lucide-react";
 import { CATEGORIES, AREAS } from "@/lib/taxonomy";
 import { distanceKm, formatDistance } from "@/lib/geo";
 import { CouponCard } from "@/components/coupon-card";
@@ -61,13 +61,9 @@ export function NearbyList({ coupons }: { coupons: NearbyCoupon[] }) {
 
   if (status === "denied" || status === "unsupported" || status === "error") {
     return (
-      <div className="mt-8 rounded-2xl border border-dashed border-border py-10 text-center">
-        <AlertCircle className="mx-auto h-6 w-6 text-muted" />
-        <p className="mt-3 text-body text-muted">{t(STATUS_MESSAGE[status])}</p>
-        <Link
-          href="/coupons"
-          className="mt-4 inline-block text-body font-medium text-primary underline underline-offset-4"
-        >
+      <div className="mt-8 border-y border-border px-2 py-12 text-center">
+        <p className="mx-auto max-w-md text-body text-foreground/80">{t(STATUS_MESSAGE[status])}</p>
+        <Link href="/coupons" className="btn btn-outline btn-sm mt-5">
           {t("カテゴリから探す")}
         </Link>
       </div>
@@ -87,9 +83,8 @@ export function NearbyList({ coupons }: { coupons: NearbyCoupon[] }) {
   return (
     <div className="mt-6">
       {farFromKorea ? (
-        <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center">
-          <AlertCircle className="mx-auto h-6 w-6 text-muted" />
-          <p className="mt-2 text-body text-muted">
+        <div className="border-y border-border px-2 py-10 text-center">
+          <p className="mx-auto max-w-md text-body text-foreground/80">
             {t("現在地が韓国から離れているようです（最も近いお店まで約{km}km）。韓国に到着したら、もう一度お試しください。", { km: Math.round(withDistance[0].distance).toLocaleString("en-US") })}
           </p>
         </div>
@@ -109,7 +104,7 @@ export function NearbyList({ coupons }: { coupons: NearbyCoupon[] }) {
           <EmptyState message={t("近くにクーポンがありません。")} />
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
           {withDistance.map((coupon) => (
             <CouponCard
               key={coupon.id}

@@ -54,15 +54,16 @@ export default async function PointsPage() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
+    <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 lg:py-14">
       <Link href="/mypage" className="flex items-center gap-1 text-body text-muted hover:text-foreground">
         <ChevronLeft className="h-4 w-4" />
         {t("マイページに戻る")}
       </Link>
 
-      <h1 className="text-h1 font-display mt-3 tracking-tight">{t("ポイント")}</h1>
+      <p className="eyebrow mb-1.5 text-primary">Points</p>
+      <h1 className="text-h1 mt-3">{t("ポイント")}</h1>
 
-      <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-elevated">
+      <section className="mt-6 border border-border bg-card p-5 shadow-elevated">
         <p className="text-caption text-muted">{t("現在の保有ポイント")}</p>
         <p className="mt-1 flex items-center gap-2 text-display font-bold text-primary">
           <Coins className="h-7 w-7" />
@@ -142,7 +143,7 @@ function HistorySection({
           {items.map((item, i) => (
             <li
               key={`${item.key}-${i}`}
-              className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3"
+              className="flex items-center justify-between gap-3 border border-border bg-card px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="truncate text-body">{item.label}</p>

@@ -33,7 +33,7 @@ export function NicknameForm({ currentNickname }: { currentNickname: string }) {
   const [state, formAction, pending] = useActionState(updateNickname, initialState);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-card">
+    <section className="border border-border bg-card p-5">
       <h2 className="flex items-center gap-2 text-h3">
         <UserRound className="h-4 w-4 text-primary" />
         {t("ニックネーム")}
@@ -51,7 +51,7 @@ export function NicknameForm({ currentNickname }: { currentNickname: string }) {
         <button
           type="submit"
           disabled={pending}
-          className="btn-glossy self-start rounded-lg px-4 py-2 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+          className="btn btn-primary btn-sm self-start"
         >
           {pending ? t("保存中...") : t("保存する")}
         </button>
@@ -68,7 +68,7 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, formAction, pending] = useActionState(changePassword, initialState);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-card">
+    <section className="border border-border bg-card p-5">
       <h2 className="flex items-center gap-2 text-h3">
         <Lock className="h-4 w-4 text-primary" />
         {t("パスワード変更")}
@@ -76,7 +76,7 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
 
       {!hasPassword ? (
         <p className="mt-3 text-body text-muted">
-          {t("LINEログインのアカウントのため、パスワードは設定されていません。")}
+          {t("LINE・Googleでログインするアカウントのため、パスワードは設定されていません。")}
         </p>
       ) : (
         <form action={formAction} className="mt-3 flex flex-col gap-3">
@@ -104,7 +104,7 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
           <button
             type="submit"
             disabled={pending}
-            className="btn-glossy self-start rounded-lg px-4 py-2 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+            className="btn btn-primary btn-sm self-start"
           >
             {pending ? t("変更中...") : t("変更する")}
           </button>
@@ -120,7 +120,7 @@ export function DeleteAccountSection() {
   const [state, formAction, pending] = useActionState(deleteAccount, initialState);
 
   return (
-    <section className="rounded-2xl border border-primary/30 bg-primary/5 p-5 shadow-card">
+    <section className="border border-primary p-5">
       <h2 className="flex items-center gap-2 text-h3 text-primary">
         <UserX className="h-4 w-4" />
         {t("退会")}
@@ -133,7 +133,7 @@ export function DeleteAccountSection() {
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="mt-3 rounded-lg border border-primary/40 px-4 py-2 text-body font-medium text-primary transition hover:bg-primary/10"
+          className="btn btn-sm mt-3 border-primary text-primary"
         >
           {t("退会する")}
         </button>
@@ -143,7 +143,7 @@ export function DeleteAccountSection() {
             <button
               type="submit"
               disabled={pending}
-              className="btn-glossy rounded-lg px-4 py-2 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+              className="btn btn-primary btn-sm"
             >
               {pending ? t("退会処理中...") : t("本当に退会する")}
             </button>

@@ -123,7 +123,7 @@ export function QrScanner({ onScan }: { onScan: (value: string) => void }) {
           );
           setOpen(true);
         }}
-        className="flex items-center justify-center gap-2 rounded-lg border border-border px-5 py-2.5 text-body font-bold text-foreground transition hover:border-primary/40"
+        className="flex items-center justify-center gap-2 rounded-lg border border-border px-5 py-2.5 text-body font-bold text-foreground transition hover:border-foreground"
       >
         <Camera className="h-4 w-4" />
         {t("QRスキャン")}
@@ -135,7 +135,7 @@ export function QrScanner({ onScan }: { onScan: (value: string) => void }) {
             type="button"
             onClick={() => setOpen(false)}
             aria-label={t("閉じる")}
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center border border-white/40 text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -151,7 +151,7 @@ export function QrScanner({ onScan }: { onScan: (value: string) => void }) {
             </div>
           ) : (
             <>
-              <video ref={videoRef} muted playsInline autoPlay className="w-full max-w-sm rounded-2xl" />
+              <video ref={videoRef} muted playsInline autoPlay className="w-full max-w-sm" />
               <p className="mt-4 text-body text-white/80">{t("QRコードを画面内に収めてください")}</p>
             </>
           )}

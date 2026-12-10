@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-/** ヘッダーの見た目だけを担当するクライアント境界 — スクロールすると
- * 背景がより不透明になり、微かな影が付いて「浮いている」感じを出す。 */
+/** ヘッダーの見た目だけを担当するクライアント境界 — 紙色の地に罫線1本。
+ * スクロールすると罫線が墨色に変わり、本文との境目がはっきりする（ぼかし・影は使わない）。 */
 export function ScrollHeader({ children }: { children: React.ReactNode }) {
   const [scrolled, setScrolled] = useState(false);
 
@@ -16,8 +16,8 @@ export function ScrollHeader({ children }: { children: React.ReactNode }) {
 
   return (
     <header
-      className={`sticky top-0 z-10 border-b px-4 py-3.5 backdrop-blur-md transition-shadow duration-300 sm:px-6 ${
-        scrolled ? "border-border bg-background/95 shadow-card" : "border-border/80 bg-background/80"
+      className={`sticky top-0 z-20 border-b bg-background px-5 transition-colors duration-200 sm:px-6 ${
+        scrolled ? "border-foreground" : "border-border"
       }`}
     >
       {children}

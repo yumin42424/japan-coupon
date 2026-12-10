@@ -22,65 +22,50 @@ const LEGAL_LINKS = [
   { href: "/credits", ja: "画像クレジット" },
 ];
 
+// 먹색 띠. 사이트 이름을 크게 두고, 메뉴는 세 묶음의 선 목록으로 둔다.
 export async function Footer() {
   const t = await getT();
+  const groups = [
+    { label: "Menu", aria: t("フッターメニュー"), links: MENU_LINKS },
+    { label: "About", aria: t("サービス情報"), links: ABOUT_LINKS },
+    { label: "Legal", aria: t("規約・ポリシー"), links: LEGAL_LINKS },
+  ];
   return (
-    <footer className="mt-auto border-t border-border bg-background-alt px-6 py-10 md:pb-10">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-h3 font-display tracking-tight">
-            K-Coupon <span className="text-primary">Japan</span>
-          </p>
-          <p className="mt-1 text-body text-muted">
-            {t("日本人旅行者向けの韓国クーポンサイト")}
-          </p>
+    <footer className="mt-auto bg-ink px-5 pb-10 pt-14 text-on-ink sm:px-6 lg:pt-20">
+      <div className="mx-auto max-w-6xl">
+        <div className="lg:grid lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-5">
+            <p className="font-display text-[1.75rem] font-bold leading-none tracking-tight lg:text-[2.25rem]">
+              K-Coupon <span className="text-[#ef6a73]">Japan</span>
+            </p>
+            <p className="mt-4 max-w-xs text-body text-on-ink-muted">{t("日本人旅行者向けの韓国クーポンサイト")}</p>
+          </div>
+
+          <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:col-span-7 lg:mt-0">
+            {groups.map((group) => (
+              <nav key={group.label} aria-label={group.aria}>
+                <p className="eyebrow border-b border-on-ink/25 pb-2.5 text-on-ink-muted">{group.label}</p>
+                <ul className="mt-1.5">
+                  {group.links.map((l) => (
+                    <li key={l.ja}>
+                      <Link
+                        href={l.href}
+                        className="block py-2 text-body text-on-ink/85 underline-offset-4 transition-colors hover:text-on-ink hover:underline"
+                      >
+                        {t(l.ja)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-col gap-6 sm:flex-row sm:gap-10">
-          <nav aria-label={t("フッターメニュー")} className="flex flex-col text-body">
-            <p className="mb-1 text-label font-bold uppercase tracking-wider text-muted">Menu</p>
-            {MENU_LINKS.map((l) => (
-              <Link
-                key={l.ja}
-                href={l.href}
-                className="py-1.5 text-muted transition-colors hover:text-foreground"
-              >
-                {t(l.ja)}
-              </Link>
-            ))}
-          </nav>
-
-          <nav aria-label={t("サービス情報")} className="flex flex-col text-body">
-            <p className="mb-1 text-label font-bold uppercase tracking-wider text-muted">About</p>
-            {ABOUT_LINKS.map((l) => (
-              <Link
-                key={l.ja}
-                href={l.href}
-                className="py-1.5 text-muted transition-colors hover:text-foreground"
-              >
-                {t(l.ja)}
-              </Link>
-            ))}
-          </nav>
-
-          <nav aria-label={t("規約・ポリシー")} className="flex flex-col text-body">
-            <p className="mb-1 text-label font-bold uppercase tracking-wider text-muted">Legal</p>
-            {LEGAL_LINKS.map((l) => (
-              <Link
-                key={l.ja}
-                href={l.href}
-                className="py-1.5 text-muted transition-colors hover:text-foreground"
-              >
-                {t(l.ja)}
-              </Link>
-            ))}
-          </nav>
-        </div>
+        <p className="mt-14 border-t border-on-ink/25 pt-5 text-caption text-on-ink-muted">
+          © {new Date().getFullYear()} K-Coupon Japan
+        </p>
       </div>
-
-      <p className="mx-auto mt-8 max-w-6xl text-caption text-muted">
-        © {new Date().getFullYear()} K-Coupon Japan
-      </p>
     </footer>
   );
 }

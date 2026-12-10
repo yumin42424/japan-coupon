@@ -21,11 +21,11 @@ export default async function StaffSalesPage() {
   if (storeIds.length === 0) {
     return (
       <main className="mx-auto max-w-md px-5 py-8">
-        <h1 className="text-h2 font-display">{t("売上")}</h1>
+        <h1 className="text-h2">{t("売上")}</h1>
         <p className="mt-3 text-body text-muted">
           {t("担当店舗が登録されていません。運営者の方は管理画面のダッシュボードで全店舗の売上を確認できます。")}
         </p>
-        <Link href="/admin" className="mt-3 inline-block text-body font-medium text-primary underline underline-offset-4">
+        <Link href="/admin" className="mt-3 inline-block text-body font-bold text-foreground underline underline-offset-4">
           {t("管理画面へ")}
         </Link>
       </main>
@@ -47,27 +47,27 @@ export default async function StaffSalesPage() {
 
   return (
     <main className="mx-auto max-w-md px-5 py-8">
-      <h1 className="text-h2 font-display">{t("売上")}</h1>
+      <h1 className="text-h2">{t("売上")}</h1>
       {!ready && (
-        <p className="mt-3 rounded-xl border border-dashed border-border p-4 text-caption text-muted">
+        <p className="mt-3 border border-dashed border-border p-4 text-caption text-muted">
           {t("お会計金額の記録は、データベースの設定が終わると始まります。")}
         </p>
       )}
 
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
+        <div className="border border-border bg-card p-4">
           <p className="text-caption text-muted">{t("今日")}</p>
           <p className="mt-1 text-h2 font-bold">{won(tt.paid)}</p>
           <p className="text-caption text-muted">{t("{n}件の利用", { n: tt.uses })}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
+        <div className="border border-border bg-card p-4">
           <p className="text-caption text-muted">{t("今月")}</p>
           <p className="mt-1 text-h2 font-bold">{won(mt.paid)}</p>
           <p className="text-caption text-muted">{t("{n}件の利用", { n: mt.uses })}</p>
         </div>
       </div>
 
-      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 rounded-2xl border border-border bg-card p-4 text-body shadow-card">
+      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 border border-border bg-card p-4 text-body">
         <dt className="col-span-2 text-caption font-bold text-muted">{t("今月のクーポン利用")}</dt>
         <dt className="text-muted">{t("お会計合計")}</dt>
         <dd className="text-right">{won(mt.bill)}</dd>
@@ -78,7 +78,7 @@ export default async function StaffSalesPage() {
       </dl>
 
       {monthTotals.length > 1 && (
-        <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card text-caption">
+        <ul className="mt-3 divide-y divide-border border border-border bg-card text-caption">
           {monthTotals.map((s) => (
             <li key={s.storeId} className="flex justify-between gap-3 px-4 py-2.5">
               <span className="truncate font-medium">{s.storeName}</span>
@@ -94,7 +94,7 @@ export default async function StaffSalesPage() {
       {days.length === 0 ? (
         <p className="mt-2 text-body text-muted">{t("まだありません")}</p>
       ) : (
-        <ul className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card text-caption">
+        <ul className="mt-2 divide-y divide-border border border-border bg-card text-caption">
           {days.map((d) => (
             <li key={d.day} className="flex justify-between gap-3 px-4 py-2.5">
               <span>{d.day}</span>
@@ -110,7 +110,7 @@ export default async function StaffSalesPage() {
       {recent.length === 0 ? (
         <p className="mt-2 text-body text-muted">{t("まだありません")}</p>
       ) : (
-        <ul className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card text-caption">
+        <ul className="mt-2 divide-y divide-border border border-border bg-card text-caption">
           {recent.map((e, i) => (
             <li key={`${e.createdAt}-${i}`} className="flex items-center justify-between gap-3 px-4 py-2.5">
               <span className="min-w-0">

@@ -42,7 +42,7 @@ export default async function StaffStorePage() {
   if (storeIds.length === 0) {
     return (
       <main className="mx-auto max-w-md px-5 py-8">
-        <h1 className="text-h2 font-display">{t("店舗情報")}</h1>
+        <h1 className="text-h2">{t("店舗情報")}</h1>
         <p className="mt-3 text-body text-muted">{t("担当店舗が登録されていません。")}</p>
       </main>
     );
@@ -83,17 +83,17 @@ export default async function StaffStorePage() {
   );
 
   const couponStatus = (c: CouponRow, storeActive: boolean) => {
-    if (!c.is_active || !storeActive) return { label: t("非公開"), className: "bg-border text-muted" };
-    if (c.valid_to < today) return { label: t("期限切れ"), className: "bg-border text-muted" };
-    if (isBeforeStart(c.valid_from, today)) return { label: t("開始前"), className: "bg-primary/10 text-primary" };
-    return { label: t("掲載中"), className: "bg-success/10 text-success" };
+    if (!c.is_active || !storeActive) return { label: t("非公開"), className: "text-muted" };
+    if (c.valid_to < today) return { label: t("期限切れ"), className: "text-muted" };
+    if (isBeforeStart(c.valid_from, today)) return { label: t("開始前"), className: "text-primary" };
+    return { label: t("掲載中"), className: "text-success" };
   };
 
   return (
     <main className="mx-auto max-w-md px-5 py-8">
-      <h1 className="text-h2 font-display">{t("店舗情報")}</h1>
+      <h1 className="text-h2">{t("店舗情報")}</h1>
       {stores.map((s) => (
-        <section key={s.id} className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-card">
+        <section key={s.id} className="mt-4 border border-border bg-card p-4">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-caption text-muted">
@@ -103,7 +103,7 @@ export default async function StaffStorePage() {
               </p>
               <h2 className="text-h3">{s.name}</h2>
             </div>
-            <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-label font-bold ${s.is_active ? "bg-success/10 text-success" : "bg-border text-muted"}`}>
+            <span className={`tag shrink-0 ${s.is_active ? "text-success" : "text-muted"}`}>
               {s.is_active ? t("掲載中") : t("非公開")}
             </span>
           </div>
@@ -139,10 +139,10 @@ export default async function StaffStorePage() {
                   const status = couponStatus(c, s.is_active);
                   const ex = extras.get(c.id);
                   return (
-                    <li key={c.id} className="rounded-xl border border-border bg-background p-3">
+                    <li key={c.id} className="border border-border bg-background p-3">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="min-w-0 font-bold text-primary">{c.title}</p>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-label font-bold ${status.className}`}>{status.label}</span>
+                        <p className="min-w-0 font-bold">{c.title}</p>
+                        <span className={`tag shrink-0 ${status.className}`}>{status.label}</span>
                       </div>
                       {c.discount_info && <p className="text-caption text-muted">{c.discount_info}</p>}
                       <p className="mt-1 text-caption text-muted">
@@ -162,7 +162,7 @@ export default async function StaffStorePage() {
       ))}
       <p className="mt-6 text-caption text-muted">
         {t("掲載内容やクーポンの変更・停止は、運営までご連絡ください。")}{" "}
-        <Link href="/support" className="font-medium text-primary underline underline-offset-4">
+        <Link href="/support" className="font-bold text-foreground underline underline-offset-4">
           {t("お問い合わせ")}
         </Link>
       </p>

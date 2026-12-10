@@ -28,28 +28,28 @@ export default function LoginPage() {
   const signupHref = callbackUrl ? `/signup?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/signup";
 
   return (
-    <main className="relative flex min-h-[calc(100vh-65px)] items-center justify-center px-6 py-12">
-      <div className="relative w-full max-w-sm rounded-xl border border-border bg-card p-7 sm:p-8">
-      <h1 className="text-h1 font-display tracking-tight">
+    <main className="relative flex min-h-[70vh] items-center justify-center px-6 py-12">
+      <div className="relative w-full max-w-sm border border-border bg-card p-7 sm:p-8">
+      <h1 className="text-h1">
         {t("ログイン")}
       </h1>
 
       {justReset && (
-        <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-success/30 bg-success/5 p-3 text-body text-success" role="status">
+        <p className="mt-4 flex items-start gap-1.5 border border-success/30 bg-success/5 p-3 text-body text-success" role="status">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           {t("パスワードを更新しました。新しいパスワードでログインしてください。")}
         </p>
       )}
 
       {notLinked && (
-        <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-primary/30 bg-primary/5 p-3 text-body text-primary" role="alert">
+        <p className="mt-4 flex items-start gap-1.5 border border-primary p-3 text-body text-primary" role="alert">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           {t("このメールアドレスは、メールアドレスとパスワードで登録されています。下のフォームからログインしてください。")}
         </p>
       )}
 
       {hasOAuthError && (
-        <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-primary/30 bg-primary/5 p-3 text-body text-primary" role="alert">
+        <p className="mt-4 flex items-start gap-1.5 border border-primary p-3 text-body text-primary" role="alert">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             {t("ログインできませんでした。初めてご利用の方は")}
@@ -71,7 +71,7 @@ export default function LoginPage() {
             type="email"
             name="email"
             required
-            className="rounded-xl border border-border bg-card px-3.5 py-2.5 font-normal outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className="field"
           />
         </label>
 
@@ -88,7 +88,7 @@ export default function LoginPage() {
             type="password"
             name="password"
             required
-            className="rounded-xl border border-border bg-card px-3.5 py-2.5 font-normal outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className="field"
           />
         </label>
 
@@ -102,7 +102,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={pending}
-          className="btn-glossy mt-2 rounded-lg px-4 py-3 text-body font-bold text-primary-foreground transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50"
+          className="btn btn-primary mt-2"
         >
           {pending ? t("ログイン中...") : t("ログイン")}
         </button>
@@ -121,7 +121,7 @@ export default function LoginPage() {
               {callbackUrl && <input type="hidden" name="callbackUrl" value={callbackUrl} />}
               <button
                 type="submit"
-                className="w-full rounded-lg bg-[#06C755] px-4 py-3 text-body font-semibold text-white shadow-card transition hover:opacity-90"
+                className="w-full rounded-lg bg-[#06C755] px-4 py-3 text-body font-semibold text-white transition hover:opacity-90"
               >
                 {t("LINEでログイン")}
               </button>
@@ -131,7 +131,7 @@ export default function LoginPage() {
                 {callbackUrl && <input type="hidden" name="callbackUrl" value={callbackUrl} />}
                 <button
                   type="submit"
-                  className="w-full rounded-lg border border-border bg-card px-4 py-3 text-body font-semibold text-foreground shadow-card transition hover:bg-background"
+                  className="w-full rounded-lg border border-border bg-card px-4 py-3 text-body font-semibold text-foreground transition hover:bg-background"
                 >
                   {t("Googleでログイン")}
                 </button>
@@ -144,7 +144,7 @@ export default function LoginPage() {
       {SIGNUPS_ENABLED && (
         <p className="mt-6 text-center text-body text-muted">
           {t("アカウントをお持ちでないですか？")}{" "}
-          <Link href={signupHref} className="font-medium text-primary underline underline-offset-4">
+          <Link href={signupHref} className="font-bold text-foreground underline underline-offset-4">
             {t("無料会員登録")}
           </Link>
         </p>

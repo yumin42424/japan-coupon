@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronLeft, Trash2, ThumbsUp, ThumbsDown, Award } from "lucide-react";
+import { ChevronLeft, Trash2, ThumbsUp, ThumbsDown } from "lucide-react";
 import { auth } from "@/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getIsAdmin } from "@/lib/admin";
@@ -14,7 +14,8 @@ import { POST_TEXT } from "@/i18n/content-fields";
 import { AutoTranslatedNote } from "@/components/auto-translated-note";
 import { fetchComments, fetchMyReportKeys, fetchMyVote, fetchVoteCounts, reportsReady, selectPosts } from "@/lib/community";
 import { isBestPost } from "@/lib/community-rules";
-import { formatDateTimeKST } from "@/lib/date";
+import { dateKST, formatDateTimeKST } from "@/lib/date";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { CommentForm } from "./comment-form";
 import { ReportButton } from "./report-button";
 
@@ -80,9 +81,7 @@ export default async function PostDetailPage({
     const Icon = value === 1 ? ThumbsUp : ThumbsDown;
     const label = value === 1 ? t("いいね") : t("いまいち");
     const count = value === 1 ? votes.up : votes.down;
-    const className = `flex items-center gap-1.5 rounded-full border px-4 py-2 text-caption font-bold transition ${
-      active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted hover:border-primary/40 hover:text-foreground"
-    }`;
+    const className = `chip gap-1.5 ${active ? "chip-on" : ""}`;
     const inner = (
       <>
         <Icon className="h-4 w-4" aria-hidden="true" />
@@ -106,57 +105,51 @@ export default async function PostDetailPage({
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <Link href="/board" className="flex items-center gap-1 text-body text-muted hover:text-foreground">
-        <ChevronLeft className="h-4 w-4" />
+    <main className="mx-auto max-w-3xl px-5 py-7 sm:px-6 lg:py-12">
+      <Link href="/board" className="-ml-1 inline-flex items-center gap-0.5 py-1 text-caption text-muted transition-colors hover:text-foreground">
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         {t("コミュニティに戻る")}
       </Link>
 
-      <div className="mt-4 flex items-start justify-between gap-3">
-        <div>
-          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-            {votesReady && isBestPost(votes) && (
-              <span className="flex items-center gap-0.5 rounded-full bg-orange-500/15 px-2 py-0.5 text-label font-bold text-orange-500">
-                <Award className="h-3 w-3" />
-                {t("ベスト")}
-              </span>
+      <header className="mt-3 border-b border-foreground pb-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {((votesReady && isBestPost(votes)) || category) && (
+              <p className="mb-2 flex flex-wrap items-center gap-1.5">
+                {votesReady && isBestPost(votes) && <span className="tag tag-solid">{t("ベスト")}</span>}
+                {category && <span className="tag text-muted">{t(category.ja)}</span>}
+              </p>
             )}
-            {category && (
-              <span className="inline-block rounded-full bg-primary/10 px-2 py-0.5 text-label font-medium text-primary">
-                {t(category.ja)}
-              </span>
+            <h1 className="text-h1 break-words">{post.title}</h1>
+            <p className="mt-2 text-caption text-muted">
+              {post.users?.nickname}
+              <span className="num ml-2 font-normal">{dateKST(post.created_at)}</span>
+            </p>
+            {canReport && userId !== post.user_id && (
+              <div className="mt-1">
+                <ReportButton targetType="post" targetId={id} reported={myReports.has(`post:${id}`)} />
+              </div>
             )}
           </div>
-          <h1 className="text-h1 font-display tracking-tight">{post.title}</h1>
-          <p className="mt-1 text-caption text-muted">
-            {post.users?.nickname}{t(" ・ ")}{new Date(post.created_at).toISOString().slice(0, 10)}
-          </p>
-          {canReport && userId !== post.user_id && (
-            <div className="mt-1">
-              <ReportButton targetType="post" targetId={id} reported={myReports.has(`post:${id}`)} />
-            </div>
+          {canDelete && (
+            <form action={deletePost.bind(null, post.id)}>
+              <ConfirmSubmit
+                message={t("この投稿を削除しますか？")}
+                ariaLabel={t("削除")}
+                className="flex h-9 w-9 shrink-0 items-center justify-center border border-border text-muted transition-colors hover:border-foreground hover:text-primary"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </ConfirmSubmit>
+            </form>
           )}
         </div>
-        {canDelete && (
-          <form action={deletePost.bind(null, post.id)}>
-            <button
-              type="submit"
-              aria-label="delete"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-muted transition hover:border-primary/40 hover:text-primary"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </form>
-        )}
-      </div>
+      </header>
 
-      <div className="mt-6 whitespace-pre-wrap rounded-2xl border border-border bg-card p-5 text-body leading-relaxed shadow-card">
-        {post.body}
-      </div>
+      <div className="mt-6 whitespace-pre-wrap text-body-lg">{post.body}</div>
       {photos.length > 0 && (
         <div className={`mt-3 grid gap-2 ${photos.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
           {photos.map((src, i) => (
-            <div key={src} className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-background">
+            <div key={src} className="relative aspect-[4/3] overflow-hidden border border-border bg-background">
               <Image src={src} alt={`${post.title} (${i + 1})`} fill sizes="(min-width: 768px) 360px, 50vw" className="object-cover" />
             </div>
           ))}
@@ -173,22 +166,26 @@ export default async function PostDetailPage({
 
       {commentsReady && (
         <section className="mt-8">
-          <h2 className="text-h3">{t("コメント（{n}）", { n: comments.length })}</h2>
+          <h2 className="text-h3 border-b border-foreground pb-2.5">{t("コメント（{n}）", { n: comments.length })}</h2>
           {comments.length === 0 ? (
-            <p className="mt-2 text-body text-muted">{t("まだコメントはありません。")}</p>
+            <p className="border-b border-border py-6 text-body text-muted">{t("まだコメントはありません。")}</p>
           ) : (
-            <ul className="mt-3 flex flex-col gap-2">
+            <ul className="mt-3 border-t border-border">
               {comments.map((c) => (
-                <li key={c.id} className="rounded-xl border border-border bg-card px-4 py-3">
+                <li key={c.id} className="border-b border-border py-4">
                   <div className="flex items-center justify-between gap-2 text-caption text-muted">
                     <span>
                       {c.users?.nickname}{t(" ・ ")}{formatDateTimeKST(c.created_at)}
                     </span>
                     {(userId === c.user_id || isAdmin) && (
                       <form action={deleteComment.bind(null, c.id, id)}>
-                        <button type="submit" aria-label="delete" className="rounded p-1 text-muted transition hover:text-primary">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <ConfirmSubmit
+                          message={t("このコメントを削除しますか？")}
+                          ariaLabel={t("削除")}
+                          className="-m-2 p-2 text-muted transition-colors hover:text-primary"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </ConfirmSubmit>
                       </form>
                     )}
                   </div>
@@ -206,7 +203,7 @@ export default async function PostDetailPage({
             <CommentForm postId={id} />
           ) : (
             <p className="mt-3 text-body text-muted">
-              <Link href={loginHref} className="font-medium text-primary underline underline-offset-4">
+              <Link href={loginHref} className="font-bold text-foreground underline underline-offset-4">
                 {t("ログイン")}
               </Link>
               {t("してコメントする")}

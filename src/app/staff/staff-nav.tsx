@@ -16,9 +16,9 @@ const TABS = [
 export function StaffHeader() {
   const t = useT();
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border bg-background">
       <div className="mx-auto flex h-14 max-w-md items-center justify-between px-5">
-        <Link href="/staff/redeem" className="text-body font-bold tracking-tight">
+        <Link href="/staff/redeem" className="font-display text-[1.0625rem] font-bold leading-none tracking-tight">
           K-Coupon <span className="text-primary">{t("店舗用")}</span>
         </Link>
         <Link href="/" className="text-caption text-muted underline underline-offset-4">
@@ -36,7 +36,7 @@ export function StaffTabs() {
   return (
     <nav
       aria-label={t("店舗用メニュー")}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-foreground bg-background"
       style={{ height: "var(--bottom-nav-h)", paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="mx-auto grid h-full max-w-md grid-cols-3">
@@ -47,11 +47,13 @@ export function StaffTabs() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-full flex-col items-center justify-center gap-0.5 text-label font-medium ${
-                  active ? "text-primary" : "text-muted hover:text-foreground"
+                className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-label ${
+                  active
+                    ? "font-bold text-foreground before:absolute before:inset-x-6 before:-top-px before:h-0.5 before:bg-primary"
+                    : "font-medium text-foreground/55 hover:text-foreground"
                 }`}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
+                <Icon className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
                 {t(ja)}
               </Link>
             </li>

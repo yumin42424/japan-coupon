@@ -21,8 +21,8 @@ export default async function SignupPage({
 
   if (!SIGNUPS_ENABLED) {
     return (
-      <main className="mx-auto flex min-h-[calc(100vh-65px)] max-w-sm flex-col justify-center px-6 py-12">
-        <h1 className="text-h1 font-display tracking-tight">
+      <main className="mx-auto flex min-h-[70vh] max-w-sm flex-col justify-center px-6 py-12">
+        <h1 className="text-h1">
           {t("準備中です")}
         </h1>
         <p className="mt-2 text-body text-muted">
@@ -33,9 +33,9 @@ export default async function SignupPage({
   }
 
   return (
-    <main className="relative flex min-h-[calc(100vh-65px)] items-center justify-center px-6 py-12">
-      <div className="relative w-full max-w-sm rounded-xl border border-border bg-card p-7 sm:p-8">
-        <h1 className="text-h1 font-display tracking-tight">
+    <main className="relative flex min-h-[70vh] items-center justify-center px-6 py-12">
+      <div className="relative w-full max-w-sm border border-border bg-card p-7 sm:p-8">
+        <h1 className="text-h1">
           {t("無料会員登録")}
         </h1>
         <p className="mt-2 text-body text-muted">

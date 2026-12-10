@@ -36,7 +36,7 @@ export function PostForm({ initialCategory }: { initialCategory?: BoardCategory 
   };
 
   return (
-    <form action={formAction} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-card">
+    <form action={formAction} className="flex flex-col gap-3 border border-border bg-card p-5">
       <input type="hidden" name="category" value={category} />
 
       <div className="flex flex-col gap-1.5">
@@ -49,8 +49,8 @@ export function PostForm({ initialCategory }: { initialCategory?: BoardCategory 
               onClick={() => setCategory(c.value)}
               className={`rounded-lg px-3 py-1.5 text-caption font-medium transition ${
                 category === c.value
-                  ? "btn-glossy border-transparent text-primary-foreground"
-                  : "border border-border bg-background text-muted hover:border-primary/40 hover:text-foreground"
+                  ? "border-ink bg-ink text-on-ink"
+                  : "border border-border bg-background text-muted hover:border-foreground hover:text-foreground"
               }`}
             >
               {t(c.ja)}
@@ -60,7 +60,7 @@ export function PostForm({ initialCategory }: { initialCategory?: BoardCategory 
       </div>
 
       {category === "boast" && (
-        <p className="rounded-lg bg-primary/5 px-3 py-2 text-caption text-primary">
+        <p className="rounded-lg px-3 py-2 text-caption text-primary">
           {t("旅行の思い出やお得だったお店を自慢してください。いいねが多い投稿は「ベスト」に選ばれます。")}
         </p>
       )}
@@ -86,7 +86,7 @@ export function PostForm({ initialCategory }: { initialCategory?: BoardCategory 
       </label>
 
       <div className="flex flex-col gap-1.5">
-        <label className="flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-caption font-medium text-muted transition hover:border-primary/40 hover:text-foreground">
+        <label className="flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-caption font-medium text-muted transition hover:border-foreground hover:text-foreground">
           <Camera className="h-3.5 w-3.5" />
           {t("写真（任意・最大4枚）")}
           <input
@@ -125,7 +125,7 @@ export function PostForm({ initialCategory }: { initialCategory?: BoardCategory 
       <button
         type="submit"
         disabled={pending || shrinking}
-        className="btn-glossy self-start rounded-lg px-5 py-2.5 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+        className="btn btn-primary self-start"
       >
         {pending ? t("投稿中...") : t("投稿する")}
       </button>

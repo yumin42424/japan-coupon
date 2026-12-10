@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { todayKST } from "@/lib/date";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { PageHeader } from "@/components/page-header";
 import { NearbyList } from "./nearby-list";
 import { RealtimeHotspots } from "./hotspots";
 import { getHotspots } from "@/lib/hotspots-data";
@@ -53,17 +54,16 @@ export default async function NearbyPage() {
   const hotspots = await getHotspots().catch(() => ({ window: "24h" as const, areas: [], stores: [], updatedAt: new Date().toISOString() }));
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">
-        {t("現在地から探す")}
-      </h1>
-      <p className="mt-2 text-body text-muted">
-        {t("位置情報を許可すると、近くのクーポンが近い順に表示されます。")}
-      </p>
-
-      <RealtimeHotspots initial={hotspots} />
-
-      <NearbyList coupons={coupons} />
+    <main>
+      <PageHeader
+        eyebrow="Nearby"
+        title={t("現在地から探す")}
+        lead={t("位置情報を許可すると、近くのクーポンが近い順に表示されます。")}
+      />
+      <div className="mx-auto max-w-6xl px-5 pb-10 sm:px-6 lg:pb-16">
+        <RealtimeHotspots initial={hotspots} />
+        <NearbyList coupons={coupons} />
+      </div>
     </main>
   );
 }

@@ -110,7 +110,7 @@ export function PointUsePanel({
 
   if (!enabled || options.length === 0) {
     return (
-      <section className="mt-6 rounded-2xl border border-dashed border-border bg-card p-5">
+      <section className="mt-6 border border-dashed border-border bg-card p-5">
         <p className="flex items-center gap-2 text-h3">
           <Lock className="h-5 w-5 text-muted" />
           {t("ポイントの利用機能は準備中です")}
@@ -135,7 +135,7 @@ export function PointUsePanel({
       <h2 className="text-h3">{t("ポイントを使う")}</h2>
       <ul className="mt-3 flex flex-col gap-3">
         {options.map((o) => (
-          <li key={o.id} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+          <li key={o.id} className="flex items-center justify-between gap-3 border border-border bg-card p-4">
             <div className="min-w-0">
               <p className="text-body font-bold">{o.label}</p>
               <p className="text-caption text-muted">{o.description}</p>
@@ -144,7 +144,7 @@ export function PointUsePanel({
             <button
               type="button"
               onClick={() => open(o)}
-              className="btn-glossy shrink-0 rounded-lg px-4 py-2 text-body font-bold text-primary-foreground transition hover:brightness-105"
+              className="btn btn-primary btn-sm shrink-0"
             >
               {t("ポイントを使う")}
             </button>
@@ -162,7 +162,7 @@ export function PointUsePanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="point-use-title"
-            className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-elevated"
+            className="w-full max-w-sm bg-card p-5 shadow-elevated"
             onClick={(e) => e.stopPropagation()}
           >
             {done ? (
@@ -185,7 +185,7 @@ export function PointUsePanel({
                     </div>
                   )}
                 </dl>
-                <button type="button" onClick={close} className="btn-glossy mt-4 w-full rounded-lg px-4 py-2.5 text-body font-bold text-primary-foreground">
+                <button type="button" onClick={close} className="btn btn-primary mt-4 w-full">
                   {t("閉じる")}
                 </button>
               </div>
@@ -195,7 +195,7 @@ export function PointUsePanel({
                 <p className="mt-1 text-caption text-muted">
                   {t("「利用を確定する」を押すまで、ポイントは減りません。")}
                 </p>
-                <dl className="mt-4 divide-y divide-border rounded-xl border border-border text-body">
+                <dl className="mt-4 divide-y divide-border border border-border text-body">
                   <div className="flex justify-between gap-3 px-3 py-2">
                     <dt className="text-muted">{t("利用内容")}</dt>
                     <dd className="text-right font-medium">{selected.label}</dd>
@@ -249,7 +249,7 @@ export function PointUsePanel({
                     type="button"
                     onClick={confirm}
                     disabled={pending || insufficient}
-                    className="btn-glossy flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+                    className="btn btn-primary"
                   >
                     {pending && <Loader2 className="h-4 w-4 animate-spin" />}
                     {pending ? t("処理中...") : t("利用を確定する")}

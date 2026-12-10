@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { dateKST } from "@/lib/date";
+import { PageHeader } from "@/components/page-header";
 import { getT } from "@/i18n/server";
 import { translateRows } from "@/i18n/content";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("お知らせ") };
+}
 
 type NoticeRow = {
   id: string;
@@ -21,30 +28,24 @@ export default async function NoticesPage() {
   const notices = await translateRows((data ?? []) as NoticeRow[], ["title"]);
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">{t("お知らせ")}</h1>
-
-      {notices.length === 0 && (
-        <p className="mt-8 border-y border-border py-8 text-body text-muted">{t("お知らせはまだありません。")}</p>
-      )}
-      <ul className="mt-8 flex flex-col gap-2">
-        {notices.map((notice) => (
-          <li key={notice.id}>
-            <Link
-              href={`/notices/${notice.id}`}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-card transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevated"
-            >
-              <span className="min-w-0">
-                <span className="block text-caption text-muted">
-                  {new Date(notice.published_at).toISOString().slice(0, 10)}
-                </span>
-                <span className="mt-0.5 block truncate text-h3">{notice.title}</span>
-              </span>
-              <ChevronRight className="h-5 w-5 shrink-0 text-muted" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <main>
+      <PageHeader width="text" eyebrow="News" title={t("お知らせ")} />
+      <div className="mx-auto max-w-3xl px-5 py-6 sm:px-6 lg:py-10">
+        {notices.length === 0 ? (
+          <p className="border-y border-border py-12 text-center text-body text-foreground/80">{t("お知らせはまだありません。")}</p>
+        ) : (
+          <ul className="border-t border-foreground">
+            {notices.map((notice) => (
+              <li key={notice.id} className="border-b border-border">
+                <Link href={`/notices/${notice.id}`} className="group grid gap-1 py-4 sm:grid-cols-[7.5rem_1fr] sm:gap-4">
+                  <span className="num text-caption font-normal text-muted">{dateKST(notice.published_at)}</span>
+                  <span className="text-body font-bold underline-offset-4 group-hover:underline">{notice.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </main>
   );
 }

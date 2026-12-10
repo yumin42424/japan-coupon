@@ -2,10 +2,11 @@ import { todayKST } from "@/lib/date";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { MapPin } from "lucide-react";
+import Image from "next/image";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { AREAS, CATEGORIES, type AreaValue } from "@/lib/taxonomy";
-import { CATEGORY_ICONS } from "@/lib/taxonomy-icons";
+import { AREAS, CATEGORIES, latinLabel, type AreaValue } from "@/lib/taxonomy";
+import { AREA_IMAGES } from "@/lib/taxonomy-images";
+import { PageHeader } from "@/components/page-header";
 import { CouponCard } from "@/components/coupon-card";
 import { EmptyState } from "@/components/empty-state";
 import { getT } from "@/i18n/server";
@@ -53,7 +54,7 @@ export default async function AreaPage({
 }) {
   const t = await getT();
   const { area: areaParam } = await params;
-  const area = AREAS.find((a) => a.value === areaParam) as { value: AreaValue; ja: string; ko: string } | undefined;
+  const area = AREAS.find((a) => a.value === areaParam) as { value: AreaValue; ja: string; ko: string; en: string } | undefined;
   if (!area) notFound();
 
   const { data: couponRows } = await supabaseAdmin
@@ -117,61 +118,67 @@ export default async function AreaPage({
     return a.store.name.localeCompare(b.store.name);
   });
 
+  const areaName = t(area.ja);
+  const areaImage = AREA_IMAGES[area.value];
+
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <p className="flex items-center gap-1 text-caption text-muted">
-        <MapPin className="h-3.5 w-3.5" />
-        {t("エリアから探す")}
-      </p>
-      <h1 className="text-h1 font-display mt-1 tracking-tight">
-        {t("{area} 日本人におすすめ", { area: t(area.ja) })}
-      </h1>
-      <p className="mt-2 text-body text-muted">
-        {entries.length > 0
-          ? t("口コミ評価が高い順に表示しています。{length}件の掲載店舗があります。", { length: entries.length })
-          : t("このエリアの掲載店舗は準備中です。")}
-      </p>
+    <main>
+      <PageHeader
+        eyebrow={latinLabel(areaName, area.en) ?? "Area"}
+        title={t("{area} 日本人におすすめ", { area: areaName })}
+        back={{ href: "/coupons", label: t("エリアから探す") }}
+        lead={
+          entries.length > 0
+            ? t("口コミ評価が高い順に表示しています。{length}件の掲載店舗があります。", { length: entries.length })
+            : t("このエリアの掲載店舗は準備中です。")
+        }
+      />
 
-      <div className="mt-5 flex flex-wrap gap-2">
-        {CATEGORIES.map((c) => {
-          const Icon = CATEGORY_ICONS[c.value];
-          return (
-            <Link
-              key={c.value}
-              href={`/coupons?category=${c.value}&area=${area.value}`}
-              className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-caption font-medium text-muted transition hover:border-primary/40 hover:text-foreground"
-            >
-              <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />
-              {t(c.ja)}
-            </Link>
-          );
-        })}
-      </div>
-
-      {entries.length ? (
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {entries.map(({ store, couponId, couponTitle }) => (
-            <CouponCard
-              key={store.id}
-              href={`/coupons/${couponId}`}
-              category={store.category as (typeof CATEGORIES)[number]["value"]}
-              storeName={store.name}
-              benefit={couponTitle}
-              popularWithJapanese={store.popular_with_japanese}
-              rating={ratingByStore.get(store.id)}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="mt-8">
-          <EmptyState
-            icon={MapPin}
-            message={t("このエリアのクーポンは準備中です。")}
-            ctaLabel={t("他のエリア・カテゴリを見る")}
-            ctaHref="/coupons"
-          />
+      {/* エリア写真（ある地域だけ）。実店舗ではなく街のイメージ */}
+      {areaImage && (
+        <div className="relative mx-auto aspect-[3/1] w-full max-w-6xl overflow-hidden bg-background-alt lg:mt-8 lg:aspect-[4/1] lg:w-[calc(100%-3rem)]">
+          <Image src={areaImage} alt="" fill priority sizes="(min-width: 1152px) 1104px, 100vw" className="object-cover" />
         </div>
       )}
+
+      <div className="mx-auto max-w-6xl px-5 py-6 sm:px-6 lg:py-8">
+        {/* このエリア × カテゴリで絞り込む */}
+        <div
+          className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0"
+          role="group"
+          aria-label={t("カテゴリ")}
+        >
+          {CATEGORIES.map((c) => (
+            <Link key={c.value} href={`/coupons?category=${c.value}&area=${area.value}`} className="chip">
+              {t(c.ja)}
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-7">
+          {entries.length ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+              {entries.map(({ store, couponId, couponTitle }) => (
+                <CouponCard
+                  key={store.id}
+                  href={`/coupons/${couponId}`}
+                  category={store.category as (typeof CATEGORIES)[number]["value"]}
+                  storeName={store.name}
+                  benefit={couponTitle}
+                  popularWithJapanese={store.popular_with_japanese}
+                  rating={ratingByStore.get(store.id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              message={t("このエリアのクーポンは準備中です。")}
+              ctaLabel={t("他のエリア・カテゴリを見る")}
+              ctaHref="/coupons"
+            />
+          )}
+        </div>
+      </div>
     </main>
   );
 }

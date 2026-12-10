@@ -140,10 +140,11 @@ export default async function PrivacyPage() {
   // 법적 문서는 일부만 번역된 채로 보여 주지 않는다. 전부 준비되기 전에는 일본어 원문을 보여 준다.
   const show = (text: string) => (complete ? tc(text) : text);
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
+    <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 lg:py-14">
       {complete ? <AutoTranslatedNote boxed /> : <JapaneseOnlyNote />}
       <div lang={complete ? locale : "ja"}>
-        <h1 className="text-h1 font-display tracking-tight">
+        <p className="eyebrow mb-1.5 text-primary">Privacy</p>
+        <h1 className="text-h1">
           {show(TITLE)}
         </h1>
         <p className="mt-2 text-body text-muted">
@@ -152,7 +153,7 @@ export default async function PrivacyPage() {
 
         <div className="mt-8 flex flex-col gap-6">
           {SECTIONS.map((section) => (
-            <section key={section.title} className="rounded-2xl border border-border bg-card p-5 shadow-card">
+            <section key={section.title} className="border border-border bg-card p-5">
               <h2 className="text-h3">{show(section.title)}</h2>
               <ul className="mt-2 flex flex-col gap-1.5 text-body text-foreground/80">
                 {section.body.map((line, i) => (

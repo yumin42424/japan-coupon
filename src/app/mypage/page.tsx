@@ -1,11 +1,10 @@
 import { todayKST, addDaysKST, isBeforeStart } from "@/lib/date";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Heart, Ticket, CheckCircle2, ChevronRight, Pencil, Sparkles, Settings, Coins, MailWarning, TicketCheck, Clock } from "lucide-react";
+import { ChevronRight, Settings, MailWarning, Clock } from "lucide-react";
 import { auth, signOut } from "@/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { CATEGORIES, AREAS, type CategoryValue } from "@/lib/taxonomy";
-import { CATEGORY_ICONS } from "@/lib/taxonomy-icons";
+import { CATEGORIES, AREAS } from "@/lib/taxonomy";
 import { CouponQR, QrFullscreenButton } from "@/components/coupon-qr";
 import { AmountTable } from "@/components/amount-table";
 import { fetchMyUseAmounts } from "@/lib/sales";
@@ -58,7 +57,7 @@ export default async function MyPage({
       supabaseAdmin.from("user_interest_areas").select("area").eq("user_id", userId),
       supabaseAdmin
         .from("coupon_events")
-        .select("created_at, coupons(id, title, discount_info, valid_to, usage_condition, stores(name, category))")
+        .select("created_at, coupons(id, title, discount_info, valid_to, usage_condition, is_active, is_demo, stores(name, category, is_active, is_demo))")
         .eq("user_id", userId)
         .eq("event_type", "favorite")
         .order("created_at", { ascending: false }),
@@ -100,7 +99,14 @@ export default async function MyPage({
   const myAreas = ((areasRes.data ?? []) as { area: string }[]).map((row) =>
     AREAS.find((a) => a.value === row.area)
   );
-  const favorited = await translateRows((favoritedRes.data ?? []) as unknown as CouponEventItem[], COUPON_EVENT_TEXT);
+  // 비공개가 됐거나 테스트용인 쿠폰은 상세 화면이 열리지 않는다(404) — 즐겨찾기 목록에서도 빼 둔다. 다시 공개되면 다시 보인다.
+  const visibleFavorites = ((favoritedRes.data ?? []) as unknown as (CouponEventItem & {
+    coupons: (NonNullable<CouponEventItem["coupons"]> & { is_demo?: boolean; stores: { is_demo?: boolean } | null }) | null;
+  })[]).filter((f) => {
+    const c = f.coupons;
+    return !!c && c.is_active !== false && c.is_demo !== true && c.stores?.is_active !== false && c.stores?.is_demo !== true;
+  });
+  const favorited = await translateRows(visibleFavorites as unknown as CouponEventItem[], COUPON_EVENT_TEXT);
   const issued = await translateRows((issuedRes.data ?? []) as unknown as CouponEventItem[], COUPON_EVENT_TEXT);
   const used = await translateRows((usedRes.data ?? []) as unknown as CouponEventItem[], COUPON_EVENT_TEXT);
   // 재사용 가능한 쿠폰은 (쿠폰, reissue_key) 조합이 "한 번의 GET~사용 사이클"이라서,
@@ -155,13 +161,14 @@ export default async function MyPage({
   );
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">
+    <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 lg:py-14">
+      <p className="eyebrow mb-1.5 text-primary">My Page</p>
+      <h1 className="text-h1">
         {t("マイページ")}
       </h1>
 
       {!profile?.email_verified_at && !hasPlaceholderEmail && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-body text-primary">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border border-primary p-3 text-body text-primary">
           <MailWarning className="h-4 w-4 shrink-0" />
           <span className="flex-1">
             {resent === "1"
@@ -185,16 +192,15 @@ export default async function MyPage({
       {staffStoreIds.length > 0 && (
         <Link
           href="/staff/redeem"
-          className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-card p-3 text-body font-medium transition hover:bg-background"
+          className="mt-4 flex items-center gap-2 border border-foreground bg-card p-3.5 text-body font-bold transition-colors hover:bg-background-alt"
         >
-          <TicketCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="flex-1">{t("店舗スタッフ用：クーポンの使用処理")}</span>
-          <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       )}
 
       {expiringSoon.length > 0 && (
-        <div className="mt-4 rounded-xl border border-primary/30 bg-primary/5 p-3 text-body text-primary">
+        <div className="mt-4 border border-primary p-3 text-body text-primary">
           <p className="flex items-center gap-1.5 font-semibold">
             <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
             {t("{n}件のクーポンがまもなく期限切れです", { n: expiringSoon.length })}
@@ -209,116 +215,85 @@ export default async function MyPage({
         </div>
       )}
 
-      <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-elevated">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-h3">{profile?.nickname}</p>
-            <p className="text-caption text-muted">
+      <section className="mt-6 border border-foreground bg-card">
+        <div className="flex flex-wrap items-start justify-between gap-3 p-5">
+          <div className="min-w-0">
+            <p className="font-display text-[1.375rem] font-bold leading-tight">{profile?.nickname}</p>
+            <p className="mt-1 truncate text-caption text-muted">
               {hasPlaceholderEmail ? t("LINEアカウントでログイン中") : profile?.email}
             </p>
             {POINT_UI_VISIBLE && (
-              <Link
-                href="/mypage/points"
-                className="mt-1.5 flex items-center gap-1 text-body font-bold text-primary hover:underline"
-              >
-                <Coins className="h-4 w-4" />
-                {pointBalance.toLocaleString()}
-                <span className="font-normal text-muted">{t("ポイント")}</span>
-                <ChevronRight className="h-4 w-4 text-muted" />
+              <Link href="/mypage/points" className="group mt-2 inline-flex items-baseline gap-1.5 text-body">
+                <span className="num text-[1.125rem] text-primary">{pointBalance.toLocaleString()}</span>
+                <span className="text-caption text-muted underline-offset-4 group-hover:underline">{t("ポイント")}</span>
               </Link>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/mypage/settings"
-              aria-label="settings"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-border transition hover:bg-background"
-            >
-              <Settings className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              href="/onboarding"
-              className="flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-1.5 text-caption font-medium transition hover:bg-background"
-            >
-              <Pencil className="h-3.5 w-3.5" />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Link href="/onboarding" className="btn btn-quiet btn-sm">
               {t("編集")}
             </Link>
-            <form
-              action={async () => {
-                "use server";
-                await signOut({ redirectTo: "/" });
-              }}
+            <Link
+              href="/mypage/settings"
+              aria-label={t("アカウント設定")}
+              className="flex h-9 w-9 items-center justify-center border border-border bg-card transition-colors hover:border-foreground"
             >
-              <button
-                type="submit"
-                className="rounded-lg px-2.5 py-1.5 text-caption font-medium text-muted underline-offset-4 transition-colors hover:text-foreground hover:underline"
-              >
-                {t("ログアウト")}
-              </button>
-            </form>
+              <Settings className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 text-caption">
-          <p>
-            <span className="text-muted">
-              {t("旅行予定日:")}{" "}
-            </span>
-            {profile?.travel_date ?? (
-              <span className="text-muted">
-                {t("未設定")}
-              </span>
-            )}
-          </p>
-          <p>
-            <span className="text-muted">
-              {t("興味カテゴリ:")}{" "}
-            </span>
-            {myCategories.length
-              ? myCategories.map((c) => t(c?.ja)).join(", ")
-              : <span className="text-muted">{t("未設定")}</span>}
-          </p>
-          <p>
-            <span className="text-muted">
-              {t("関心エリア:")}{" "}
-            </span>
-            {myAreas.length
-              ? myAreas.map((a) => t(a?.ja)).join(", ")
-              : <span className="text-muted">{t("未設定")}</span>}
-          </p>
-        </div>
+        <dl className="border-t border-border px-5 text-caption">
+          <div className="grid grid-cols-[6.5rem_1fr] gap-x-3 border-b border-border py-2.5">
+            <dt className="font-bold text-muted">{t("旅行予定日:")}</dt>
+            <dd className="num font-normal">{profile?.travel_date ?? <span className="text-muted">{t("未設定")}</span>}</dd>
+          </div>
+          <div className="grid grid-cols-[6.5rem_1fr] gap-x-3 border-b border-border py-2.5">
+            <dt className="font-bold text-muted">{t("興味カテゴリ:")}</dt>
+            <dd>{myCategories.length ? myCategories.map((c) => t(c?.ja)).join(", ") : <span className="text-muted">{t("未設定")}</span>}</dd>
+          </div>
+          <div className="grid grid-cols-[6.5rem_1fr] gap-x-3 py-2.5">
+            <dt className="font-bold text-muted">{t("関心エリア:")}</dt>
+            <dd>{myAreas.length ? myAreas.map((a) => t(a?.ja)).join(", ") : <span className="text-muted">{t("未設定")}</span>}</dd>
+          </div>
+        </dl>
+
+        <form
+          className="border-t border-border px-5 py-2.5 text-right"
+          action={async () => {
+            "use server";
+            await signOut({ redirectTo: "/" });
+          }}
+        >
+          <button type="submit" className="py-1 text-caption font-bold text-muted underline underline-offset-4 transition-colors hover:text-foreground">
+            {t("ログアウト")}
+          </button>
+        </form>
       </section>
 
       {(myCategoryValues.size > 0 || myAreaValues.size > 0) && recommended.length > 0 && (
-        <CouponListSection
-          icon={Sparkles}
-          titleJa={t("あなたへのおすすめ")}
-          items={recommended}
-        />
+        <CouponListSection titleJa={t("あなたへのおすすめ")} items={recommended} />
       )}
 
-      <CouponListSection icon={Heart} titleJa={t("お気に入りクーポン")} items={favorited} />
+      <CouponListSection titleJa={t("お気に入りクーポン")} items={favorited} />
       <CouponListSection
-        icon={Ticket}
         titleJa={t("GETしたクーポン")}
         items={sortedIssued}
         usedCycleKeys={usedCycleKeys}
         today={today}
       />
-      <CouponListSection icon={CheckCircle2} titleJa={t("使用済みクーポン")} items={used} useAmounts={useAmounts} />
+      <CouponListSection titleJa={t("使用済みクーポン")} items={used} useAmounts={useAmounts} />
     </main>
   );
 }
 
 async function CouponListSection({
-  icon: Icon,
   titleJa,
   items,
   usedCycleKeys,
   today,
   useAmounts,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
   titleJa: string;
   items: CouponEventItem[];
   usedCycleKeys?: Set<string>;
@@ -328,17 +303,15 @@ async function CouponListSection({
 }) {
   const t = await getT();
   return (
-    <section className="mt-8">
-      <h2 className="flex items-center gap-2 text-h3">
-        <Icon className="h-5 w-5 text-primary" />
+    <section className="mt-10">
+      <h2 className="text-h3 flex items-baseline gap-2 border-b border-foreground pb-2.5">
         {titleJa}
+        {items.length > 0 && <span className="num text-caption font-normal text-muted">{items.length}</span>}
       </h2>
       {items.length === 0 ? (
-        <p className="mt-2 text-body text-muted">
-          {t("まだありません")}
-        </p>
+        <p className="border-b border-border py-5 text-body text-muted">{t("まだありません")}</p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-3">
+        <ul className="mt-4 flex flex-col gap-3">
           {items.map((item, i) => {
             const coupon = item.coupons;
             if (!coupon) return null;
@@ -347,20 +320,14 @@ async function CouponListSection({
             // 掲載停止中のクーポン・店舗は店頭で処理できない(サーバーが断る)ので、QRを出さずにそう伝える
             const isPaused = !isUsed && !isExpired && (coupon.is_active === false || coupon.stores?.is_active === false);
             const notStartedFrom = !!today && isBeforeStart(coupon.valid_from, today) ? coupon.valid_from : null;
-            const CategoryIcon = coupon.stores?.category
-              ? CATEGORY_ICONS[coupon.stores.category as CategoryValue]
-              : null;
             return (
               <li key={`${coupon.id}-${i}`}>
-                <div className="rounded-2xl border border-border bg-card p-4 shadow-card transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-elevated">
-                  <Link href={`/coupons/${coupon.id}`} className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                      {CategoryIcon && <CategoryIcon className="h-5 w-5" strokeWidth={2} />}
-                    </span>
+                <div className="border border-border bg-card p-4 transition-colors hover:border-foreground">
+                  <Link href={`/coupons/${coupon.id}`} className="group flex items-center gap-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-caption text-muted">{coupon.stores?.name}</span>
-                      <span className="mt-0.5 block truncate text-h3 text-primary">{coupon.title}</span>
-                      <span className="mt-0.5 block text-caption text-muted">
+                      <span className="mt-0.5 block truncate text-[1.0625rem] font-bold underline-offset-4 group-hover:underline">{coupon.title}</span>
+                      <span className="mt-1 block text-caption text-muted">
                         {t("利用期間: ")}{t("{date}まで", { date: coupon.valid_to })}
                       </span>
                       {coupon.usage_condition && (
@@ -382,26 +349,23 @@ async function CouponListSection({
                   {usedCycleKeys && (
                     <div className="mt-3 border-t border-border pt-3">
                       {isUsed ? (
-                        <p className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-caption font-medium text-success">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          {t("利用済み")}
-                        </p>
+                        <p className="tag text-success">{t("利用済み")}</p>
                       ) : isExpired ? (
-                        <p className="inline-flex items-center gap-1.5 rounded-full bg-border px-2.5 py-1 text-caption font-medium text-muted">
+                        <p className="tag text-muted">
                           {t("期限切れ")}
                         </p>
                       ) : isPaused ? (
-                        <p className="inline-flex items-center gap-1.5 rounded-full bg-border px-2.5 py-1 text-caption font-medium text-muted">
+                        <p className="tag text-muted">
                           {t("現在ご利用いただけません")}
                         </p>
                       ) : item.id ? (
                         <div>
                           {notStartedFrom ? (
-                            <p className="inline-flex items-center gap-1.5 rounded-full bg-border px-2.5 py-1 text-caption font-medium text-foreground">
+                            <p className="tag text-foreground">
                               {t("このクーポンは{date}から利用できます。", { date: notStartedFrom })}
                             </p>
                           ) : (
-                            <p className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-caption font-medium text-primary">
+                            <p className="tag text-primary">
                               {t("利用可能")}
                             </p>
                           )}
@@ -410,7 +374,7 @@ async function CouponListSection({
                           </p>
                           <div className="mt-2 flex items-center gap-3">
                             <CouponQR code={item.id} />
-                            <p className="min-w-0 select-all break-all rounded-lg bg-background px-2.5 py-1.5 font-mono text-caption">
+                            <p className="num min-w-0 select-all break-all border border-border bg-background px-2.5 py-1.5 text-caption font-normal">
                               {item.id}
                             </p>
                           </div>

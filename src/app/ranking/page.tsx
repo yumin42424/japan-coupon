@@ -5,6 +5,8 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { CATEGORIES, AREAS } from "@/lib/taxonomy";
 import { CouponCard } from "@/components/coupon-card";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { getT } from "@/i18n/server";
 import { translateRows } from "@/i18n/content";
 import { COUPON_TEXT } from "@/i18n/content-fields";
@@ -87,33 +89,41 @@ export default async function RankingPage() {
     .slice(0, 10);
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">{t("おすすめクーポン")}</h1>
-      <p className="mt-2 text-body text-muted">
-        {t("GET数・閲覧数をもとに、人気のクーポンをピックアップしました。")}
-      </p>
-
-      {ranked.length === 0 ? (
-        <p className="mt-8 border-y border-border py-8 text-body text-muted">
-          {t("クーポンの公開後、GET数・閲覧数をもとにここに表示します。")}
-        </p>
-      ) : (
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {ranked.map(({ coupon }) => {
-            if (!coupon.stores) return null;
-            return (
-              <CouponCard
-                key={coupon.id}
-                href={`/coupons/${coupon.id}`}
-                category={coupon.stores.category as (typeof CATEGORIES)[number]["value"]}
-                area={coupon.stores.area as (typeof AREAS)[number]["value"]}
-                storeName={coupon.stores.name}
-                benefit={coupon.title}
-              />
-            );
-          })}
-        </div>
-      )}
+    <main>
+      <PageHeader
+        eyebrow="Ranking"
+        title={t("おすすめクーポン")}
+        lead={t("GET数・閲覧数をもとに、人気のクーポンをピックアップしました。")}
+      />
+      <div className="mx-auto max-w-6xl px-5 py-8 sm:px-6 lg:py-12">
+        {ranked.length === 0 ? (
+          <EmptyState
+            message={t("クーポンの公開後、GET数・閲覧数をもとにここに表示します。")}
+            ctaLabel={t("クーポンを探す")}
+            ctaHref="/coupons"
+          />
+        ) : (
+          <ol className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
+            {ranked.map(({ coupon }, i) => {
+              if (!coupon.stores) return null;
+              return (
+                <li key={coupon.id} className="flex flex-col">
+                  {/* 순위 — 카드 위에 선과 숫자만 */}
+                  <p className="num mb-2 border-t border-foreground pt-1.5 text-[1.25rem] leading-none text-foreground">{i + 1}</p>
+                  <CouponCard
+                    href={`/coupons/${coupon.id}`}
+                    category={coupon.stores.category as (typeof CATEGORIES)[number]["value"]}
+                    area={coupon.stores.area as (typeof AREAS)[number]["value"]}
+                    storeName={coupon.stores.name}
+                    benefit={coupon.title}
+                    className="flex-1"
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
     </main>
   );
 }

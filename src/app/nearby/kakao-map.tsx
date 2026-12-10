@@ -61,7 +61,7 @@ export function KakaoMap({ center, markers }: { center: LatLng; markers: MarkerI
         strategy="afterInteractive"
         onLoad={() => setReady(true)}
       />
-      <div ref={mapRef} className="h-64 w-full overflow-hidden rounded-2xl border border-border" />
+      <div ref={mapRef} className="h-64 w-full overflow-hidden border border-border" />
     </>
   );
 }

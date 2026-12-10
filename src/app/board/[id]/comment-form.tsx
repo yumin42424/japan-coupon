@@ -30,7 +30,7 @@ export function CommentForm({ postId }: { postId: string }) {
         maxLength={MAX_COMMENT_LENGTH}
         rows={3}
         placeholder={t("コメントを入力")}
-        className="rounded-xl border border-border bg-background px-3.5 py-2.5 text-body outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+        className="field"
       />
       {state.error && (
         <p className="flex items-center gap-1.5 text-caption text-primary" role="alert">
@@ -41,7 +41,7 @@ export function CommentForm({ postId }: { postId: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="btn-glossy self-end rounded-lg px-4 py-2 text-caption font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+        className="btn btn-primary btn-sm self-end"
       >
         {pending ? t("投稿中...") : t("コメントする")}
       </button>

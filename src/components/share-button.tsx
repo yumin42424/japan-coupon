@@ -31,9 +31,9 @@ export function ShareButton({ title, url }: { title: string; url: string }) {
       type="button"
       onClick={handleShare}
       aria-label={t("クーポンを共有")}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/80 text-foreground backdrop-blur-sm transition hover:bg-white"
+      className="flex h-10 w-10 shrink-0 items-center justify-center border border-border bg-card text-foreground transition-colors hover:border-foreground"
     >
-      {copied ? <Check className="h-5 w-5 text-success" /> : <Share2 className="h-5 w-5" />}
+      {copied ? <Check className="h-5 w-5 text-success" aria-hidden="true" /> : <Share2 className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />}
     </button>
   );
 }

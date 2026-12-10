@@ -50,8 +50,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function GuidePage() {
   const t = await getT();
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">{t("初めての方へ")}</h1>
+    <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 lg:py-14">
+      <p className="eyebrow mb-1.5 text-primary">Guide</p>
+      <h1 className="text-h1">{t("初めての方へ")}</h1>
       <p className="mt-2 text-body-lg text-foreground/80">{t("K-Coupon Japanの使い方は、次の5つの手順です。")}</p>
 
       <ol className="mt-8 divide-y divide-border border-y border-border">
@@ -66,7 +67,7 @@ export default async function GuidePage() {
         ))}
       </ol>
 
-      <h2 className="mt-12 text-h2 font-display tracking-tight">{t("ご利用にあたって")}</h2>
+      <h2 className="mt-12 text-h2 tracking-tight">{t("ご利用にあたって")}</h2>
       <dl className="mt-4 divide-y divide-border border-y border-border">
         {NOTES.map((note) => (
           <div key={note.title} className="py-4">
@@ -79,7 +80,7 @@ export default async function GuidePage() {
       <div className="mt-10">
         <Link
           href="/signup"
-          className="btn-glossy inline-block rounded-lg px-6 py-3 text-body font-bold text-primary-foreground transition hover:brightness-105"
+          className="btn btn-primary"
         >
           {t("無料会員登録はこちら")}
         </Link>

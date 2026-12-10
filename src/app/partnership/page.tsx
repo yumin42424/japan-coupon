@@ -19,8 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PartnershipPage() {
   const t = await getT();
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">{t("店舗の方へ（パートナーシップ）")}</h1>
+    <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 lg:py-14">
+      <p className="eyebrow mb-1.5 text-primary">For Partners</p>
+      <h1 className="text-h1">{t("店舗の方へ（パートナーシップ）")}</h1>
       <p className="mt-4 text-body-lg text-foreground/80">
         {t("K-Coupon Japanは、日本人旅行者に韓国の店舗を紹介するサービスです。クーポンの掲載や店舗情報の追加にご興味のある店舗様は、下記の窓口までお気軽にご連絡ください。")}
       </p>
@@ -36,7 +37,7 @@ export default async function PartnershipPage() {
 
       <Link
         href="/support"
-        className="btn-glossy mt-8 inline-block rounded-lg px-6 py-3 text-body font-bold text-primary-foreground transition hover:brightness-105"
+        className="btn btn-primary mt-8"
       >
         {t("提携についてお問い合わせ")}
       </Link>

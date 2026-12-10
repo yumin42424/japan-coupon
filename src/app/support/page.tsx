@@ -14,8 +14,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SupportPage() {
   const t = await getT();
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">{t("お問い合わせ")}</h1>
+    <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 lg:py-14">
+      <p className="eyebrow mb-1.5 text-primary">Contact</p>
+      <h1 className="text-h1">{t("お問い合わせ")}</h1>
       <p className="mt-4 text-body-lg text-foreground/80">
         {t("ご不明な点は、LINE公式アカウント（@490gzucs）よりお気軽にお問い合わせください。担当者が確認次第、順次ご返信いたします。")}
       </p>

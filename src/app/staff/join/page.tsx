@@ -29,7 +29,7 @@ export default async function StaffJoinPage({ searchParams }: { searchParams: Pr
 
   if (!check.ok || !store) {
     return shell(
-      <p className="mt-6 flex items-start gap-1.5 rounded-xl border border-border bg-card p-4 text-body text-primary" role="alert">
+      <p className="mt-6 flex items-start gap-1.5 border border-border bg-card p-4 text-body text-primary" role="alert">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         {!check.ok && check.reason === "expired"
           ? t("招待リンクの有効期限が切れています。運営に新しいリンクを依頼してください。")
@@ -44,11 +44,11 @@ export default async function StaffJoinPage({ searchParams }: { searchParams: Pr
 
   if (!userId) {
     return shell(
-      <div className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-card">
+      <div className="mt-6 border border-border bg-card p-5">
         <p className="text-body">{t("「{store}」のスタッフとして参加するには、ログインまたは会員登録をしてください。", { store: store.name })}</p>
         <p className="mt-1 text-caption text-muted">{t("登録後、このページに戻ってきます。会員登録は無料です。")}</p>
         <div className="mt-4 flex flex-col gap-2">
-          <Link href={`/signup?callbackUrl=${callback}`} className="btn-glossy rounded-lg px-4 py-3 text-center text-body font-bold text-primary-foreground">
+          <Link href={`/signup?callbackUrl=${callback}`} className="btn btn-primary">
             {t("無料会員登録")}
           </Link>
           <Link href={`/login?callbackUrl=${callback}`} className="rounded-lg border border-border px-4 py-3 text-center text-body font-bold">
@@ -61,14 +61,14 @@ export default async function StaffJoinPage({ searchParams }: { searchParams: Pr
 
   const already = (await getStaffStoreIds(userId)).includes(store.id);
   return shell(
-    <div className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-card">
+    <div className="mt-6 border border-border bg-card p-5">
       {already ? (
         <>
           <p className="flex items-center gap-1.5 text-body text-success">
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             {t("すでに「{store}」のスタッフとして登録されています。", { store: store.name })}
           </p>
-          <Link href="/staff/redeem" className="btn-glossy mt-4 block rounded-lg px-4 py-3 text-center text-body font-bold text-primary-foreground">
+          <Link href="/staff/redeem" className="btn btn-primary mt-4">
             {t("店舗用画面を開く")}
           </Link>
         </>

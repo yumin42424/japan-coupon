@@ -21,7 +21,7 @@ export function JoinForm({ token }: { token: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="btn-glossy flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+        className="btn btn-primary"
       >
         <UserPlus className="h-4 w-4" aria-hidden="true" />
         {t("この店舗のスタッフとして参加する")}

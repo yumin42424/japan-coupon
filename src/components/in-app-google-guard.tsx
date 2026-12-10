@@ -24,7 +24,7 @@ export function OpenInBrowserLink({ kind }: { kind: InAppBrowser }) {
   const href = typeof window === "undefined" ? null : openInBrowserHref(kind, window.location.href);
   if (!href) return null;
   return (
-    <a href={href} className="mt-1.5 inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-4">
+    <a href={href} className="mt-1.5 inline-flex items-center gap-1 font-bold text-foreground underline underline-offset-4">
       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
       {t("ブラウザで開く")}
     </a>
