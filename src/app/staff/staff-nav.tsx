@@ -50,7 +50,7 @@ export function StaffTabs() {
                 className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-label ${
                   active
                     ? "font-bold text-foreground before:absolute before:inset-x-6 before:-top-px before:h-0.5 before:bg-primary"
-                    : "font-medium text-foreground/55 hover:text-foreground"
+                    : "font-medium text-muted hover:text-foreground"
                 }`}
               >
                 <Icon className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />

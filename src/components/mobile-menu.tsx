@@ -136,7 +136,7 @@ export function MobileMenu({ variant }: { variant: "tab" | "header" }) {
         data-menu-button={variant}
         className={
           variant === "tab"
-            ? "flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-1.5 text-xs font-medium text-foreground/60 transition active:bg-card"
+            ? "flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-1.5 text-xs font-medium text-muted transition active:bg-card"
             : "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 font-medium text-foreground/70 transition-colors hover:bg-card hover:text-foreground"
         }
       >

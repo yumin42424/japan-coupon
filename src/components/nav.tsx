@@ -139,7 +139,7 @@ function TabItem({
       className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-xs transition-colors"
       // 지금 탭: 먹색 굵은 글자 + 탭바 윗선에 붙는 홍색 막대
       activeClassName="font-bold text-foreground before:absolute before:inset-x-3 before:-top-px before:h-0.5 before:bg-primary"
-      inactiveClassName="font-medium text-foreground/55"
+      inactiveClassName="font-medium text-muted"
     >
       <Icon className="h-5 w-5" strokeWidth={1.9} />
       <span className="tab-label max-w-full truncate">{label}</span>
