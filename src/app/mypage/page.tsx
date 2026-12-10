@@ -168,24 +168,26 @@ export default async function MyPage({
       </h1>
 
       {!profile?.email_verified_at && !hasPlaceholderEmail && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 border border-primary p-3 text-body text-primary">
-          <MailWarning className="h-4 w-4 shrink-0" />
-          <span className="flex-1">
-            {resent === "1"
-              ? t("確認メールを再送しました。")
-              : resent === "error"
-                ? t("確認メールを送信できませんでした。時間をおいてもう一度お試しください。")
-                : resent === "limited"
-                  ? t("再送の回数が多すぎます。しばらくしてからもう一度お試しください。")
-                  : t("メールアドレスがまだ確認されていません。")}
-          </span>
-          {resent !== "1" && (
-            <form action={resendVerificationEmail}>
-              <button type="submit" className="font-semibold underline underline-offset-2">
-                {t("確認メールを再送する")}
-              </button>
-            </form>
-          )}
+        <div className="mt-4 flex items-start gap-2 border border-primary p-3 text-body text-primary">
+          <MailWarning className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p>
+              {resent === "1"
+                ? t("確認メールを再送しました。")
+                : resent === "error"
+                  ? t("確認メールを送信できませんでした。時間をおいてもう一度お試しください。")
+                  : resent === "limited"
+                    ? t("再送の回数が多すぎます。しばらくしてからもう一度お試しください。")
+                    : t("メールアドレスがまだ確認されていません。")}
+            </p>
+            {resent !== "1" && (
+              <form action={resendVerificationEmail} className="mt-1">
+                <button type="submit" className="font-bold underline underline-offset-4">
+                  {t("確認メールを再送する")}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       )}
 

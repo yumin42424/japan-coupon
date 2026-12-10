@@ -1,8 +1,6 @@
 @import "tailwindcss";
 
 :root {
-  /* 바탕은 분홍기 없는 따뜻한 중립색으로 두고, 브랜드 코랄은 버튼·링크·선택 상태 같은 "강조"에만 쓴다.
-     (이전에는 배경 띠·테두리·보조 글자까지 분홍빛이 섞여 화면 전체가 핑크 톤으로 보였다) */
   /* 2026-12 리뉴얼: 종이(따뜻한 미색) · 먹(짙은 갈흑) · 태극 홍색 하나.
      색은 이 세 가지와 그 사이의 회색만 쓴다. 홍색은 "눌러야 하는 것"과 "할인 숫자"에만 쓴다. */
   --background: #f7f4ee;
@@ -27,7 +25,7 @@
   /* 글자로 쓸 때의 톤 (띠 #efeae1 위에서도 4.5:1 이상) */
   --primary-text: #b3242f;
   --primary-foreground: #ffffff;
-  --success: #1f7a4a;
+  --success: #1a6e42;
 
   /* 本文フォント — Webフォントを配信せず、端末標準の日本語UIフォントを使う（iOS: ヒラギノ角ゴ / Android: Noto Sans CJK JP /
      Windows: 游ゴシックUI・メイリオ）。日本語Webフォントは数MBになるため、モバイル回線でも即表示できるようにしている。 */
@@ -51,9 +49,9 @@
   --color-card: var(--card);
   --color-border: var(--border);
   --color-muted: var(--muted);
-  /* Tailwind 의 primary 는 글자에 써도 대비가 충분한 진한 코랄로 맞춘다 — .text-primary 만 덮어쓰면
-     lg:text-primary · hover:text-primary 같은 변형 클래스는 여전히 옅은 코랄(약 3.1:1)이 된다.
-     밝은 브랜드 코랄(--primary)은 사진 위 장식처럼 글자가 아닌 곳에만 직접 쓴다. */
+  /* Tailwind 의 primary 는 글자에 써도 대비가 충분한 진한 홍색(--primary-text)으로 맞춘다 — .text-primary 만 덮어쓰면
+     lg:text-primary · hover:text-primary 같은 변형 클래스의 색이 따로 논다.
+     버튼 바탕 같은 넓은 면에는 --primary 를 직접 쓴다(.btn-primary, .tag-solid). */
   --color-primary: var(--primary-text);
   --color-primary-dark: var(--primary-dark);
   --color-primary-foreground: var(--primary-foreground);
@@ -151,18 +149,17 @@ p, li, dd {
   }
 }
 
-/* text-primary(글자색)만 접근성 기준을 만족하는 진한 코랄로 — 장식·옅은 배경(bg-primary/10 등)은 브랜드 색 그대로 */
+/* 글자로 쓰는 홍색은 한 톤 진하게(--primary-text) — 띠(#efeae1) 위에서도 4.5:1 이상 */
 .text-primary {
   color: var(--primary-text);
 }
 
-/* 흰 글자가 올라가는 단색 배경(버튼·배지)은 브랜드 코랄(#ec5f71)이면 대비가 3.3:1 이라 AA(4.5:1)에 못 미친다.
-   팔레트에 이미 있는 진한 톤(#ce4155, 흰 글자 4.65:1)을 쓴다. */
+/* 흰 글자가 올라가는 단색 바탕(버튼·꼬리표)은 --primary (#cd2e3a, 흰 글자 5.2:1) */
 .bg-primary {
   background-color: var(--primary-dark);
 }
 
-/* 주요 버튼(단색 코랄)의 반응 — 올리면 한 톤 진해지고, 누르면 1px 내려간다. 배지(span)에는 걸지 않는다. */
+/* 주요 버튼(단색 홍색)의 반응 — 올리면 한 톤 진해지고, 누르면 1px 내려간다. 꼬리표(span)에는 걸지 않는다. */
 :is(a, button).bg-primary,
 :is(a, button).btn-glossy {
   transition: background-color 0.15s ease, transform 0.1s ease;
@@ -175,9 +172,9 @@ p, li, dd {
   transform: translateY(1px);
 }
 
-/* 성공 메시지 글자색 — 기본 초록(#16a34a)은 흰/연한 배경에서 3.3:1 이라 진하게 (#15803d, 약 5:1) */
+/* 정상 상태(게재 중·이용 완료·저장됨) 글자색 — 종이 바탕 5.7:1, 띠 위 5.2:1 */
 .text-success {
-  color: #15803d;
+  color: var(--success);
 }
 
 h1, h2, .font-display {
@@ -414,6 +411,12 @@ h3, h4 {
     font-weight: 700;
     line-height: 1.5;
     white-space: nowrap;
+  }
+  /* 좁은 칸(쿠폰 카드) 안의 꼬리표 — 번역문이 길면 칸을 밀어내지 않고 두 줄로 접힌다 */
+  .tag-wrap {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .tag-solid {
     border-color: var(--primary);

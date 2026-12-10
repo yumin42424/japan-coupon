@@ -114,15 +114,15 @@ export function CouponCard({
         {hasTags && (
           <p className="mt-auto flex flex-wrap gap-1 pt-3">
             {urgent && daysLeft != null && (
-              <span className="tag tag-solid">{daysLeft <= 0 ? t("本日締切") : t("あと{daysLeft}日", { daysLeft })}</span>
+              <span className="tag tag-wrap tag-solid">{daysLeft <= 0 ? t("本日締切") : t("あと{daysLeft}日", { daysLeft })}</span>
             )}
             {stock && (
-              <span className={`tag ${soldOut ? "text-muted" : "text-primary"}`}>
+              <span className={`tag tag-wrap ${soldOut ? "text-muted" : "text-primary"}`}>
                 {soldOut ? t("配布終了") : t("残り{remaining}枚", { remaining: stock.remaining })}
               </span>
             )}
-            {memberOnly && <span className="tag text-foreground">{t("会員限定")}</span>}
-            {popularWithJapanese && <span className="tag text-foreground">{t("日本人に人気")}</span>}
+            {memberOnly && <span className="tag tag-wrap text-foreground">{t("会員限定")}</span>}
+            {popularWithJapanese && <span className="tag tag-wrap text-foreground">{t("日本人に人気")}</span>}
           </p>
         )}
       </div>
