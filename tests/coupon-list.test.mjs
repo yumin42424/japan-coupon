@@ -31,6 +31,10 @@ test("list params: sort falls back to newest; page numbers are clamped to 1..500
 
 test("list params: the keyword is trimmed and cut to 50 characters; blank means none", () => {
   assert.equal(L.parseCouponListParams({ q: "   " }).q, undefined);
+  // 같은 이름이 두 번 오면(?q=a&q=b) 배열로 들어온다 — 오류 없이 첫 값만 쓴다
+  assert.equal(L.parseCouponListParams({ q: ["カフェ", "x"], page: ["2", "9"], category: ["gourmet", "beauty"] }).q, "カフェ");
+  assert.equal(L.parseCouponListParams({ q: ["カフェ", "x"], page: ["2", "9"], category: ["gourmet", "beauty"] }).page, 2);
+  assert.equal(L.parseCouponListParams({ category: ["gourmet", "beauty"] }).category, "gourmet");
   assert.equal(L.parseCouponListParams({ q: "あ".repeat(80) }).q.length, 50);
 });
 

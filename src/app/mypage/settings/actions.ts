@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { auth, signOut } from "@/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { forgetTranslations } from "@/i18n/content";
+import { isRateLimited } from "@/lib/rate-limit";
 
 export type SettingsState = { error?: string; success?: string };
 
@@ -64,6 +65,11 @@ export async function changePassword(
     return {
       error: "この方法ではパスワードを設定できません。",
     };
+  }
+
+  // 현재 비밀번호를 계속 넣어 보며 맞히는 시도를 막는다(1시간에 10번까지, 넘으면 1시간 잠금).
+  if (await isRateLimited(`pwchange:user:${session.user.id}`, { max: 10, windowMs: 60 * 60 * 1000, lockMs: 60 * 60 * 1000 })) {
+    return { error: "リクエストが多すぎます。しばらくしてからもう一度お試しください。" };
   }
 
   const isValid = await bcrypt.compare(currentPassword, user.password_hash);

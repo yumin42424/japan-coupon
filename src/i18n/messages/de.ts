@@ -556,6 +556,15 @@ const de: Messages = {
   "不適切な内容": "Unangemessener Inhalt",
   "個人情報の掲載": "Persönliche Daten veröffentlicht",
   "写真はイメージです": "Symbolbild",
+  "住所": "Adresse",
+  "営業時間": "Öffnungszeiten",
+  "予約": "Reservierung",
+  "利用条件": "Bedingungen",
+  "利用期間": "Gültigkeit",
+  "この投稿を削除しますか？": "Diesen Beitrag löschen?",
+  "このコメントを削除しますか？": "Diesen Kommentar löschen?",
+  "この口コミを削除しますか？": "Diese Bewertung löschen?",
+  "LINE・Googleでログインするアカウントのため、パスワードは設定されていません。": "Dieses Konto meldet sich mit LINE oder Google an und hat daher kein Passwort.",
 };
 
 export default de;

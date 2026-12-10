@@ -26,3 +26,11 @@ export function formatDateTimeKST(iso: string): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}/${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
+
+// 저장된 시각(ISO)을 한국 날짜(YYYY-MM-DD)로. toISOString().slice(0, 10) 은 UTC 날짜라서
+// 한국 시간 0시~9시에 쓴 글이 하루 전 날짜로 보인다.
+export function dateKST(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : kstDateString(date);
+}

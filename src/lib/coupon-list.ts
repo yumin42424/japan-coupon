@@ -13,7 +13,14 @@ export const COUPON_SORTS: { value: CouponSort; ja: string }[] = [
   { value: "ending", ja: "期限が近い順" },
 ];
 
-export type RawCouponListParams = { category?: string; area?: string; q?: string; sort?: string; page?: string };
+// 같은 이름이 두 번 오면(?q=a&q=b) Next가 배열로 넘겨 준다 — 첫 값만 쓴다.
+type RawValue = string | string[] | undefined;
+export type RawCouponListParams = { category?: RawValue; area?: RawValue; q?: RawValue; sort?: RawValue; page?: RawValue };
+
+export function firstParam(v: unknown): string | undefined {
+  const one = Array.isArray(v) ? v[0] : v;
+  return typeof one === "string" ? one : undefined;
+}
 
 export type CouponListParams = {
   category?: CategoryValue;
@@ -24,12 +31,14 @@ export type CouponListParams = {
 };
 
 export function parseCouponListParams(raw: RawCouponListParams): CouponListParams {
-  const category = CATEGORIES.find((c) => c.value === raw.category)?.value;
+  const rawCategory = firstParam(raw.category);
+  const rawArea = firstParam(raw.area);
+  const category = CATEGORIES.find((c) => c.value === rawCategory)?.value;
   // "all"는 "전체 지역"을 뜻하는 기존 링크(/coupons?area=all)용 값이다
-  const area = AREAS.find((a) => a.value === raw.area)?.value;
-  const q = raw.q?.trim().slice(0, 50) || undefined;
-  const sort: CouponSort = raw.sort === "ending" ? "ending" : "new";
-  const n = Number(raw.page);
+  const area = AREAS.find((a) => a.value === rawArea)?.value;
+  const q = firstParam(raw.q)?.trim().slice(0, 50) || undefined;
+  const sort: CouponSort = firstParam(raw.sort) === "ending" ? "ending" : "new";
+  const n = Number(firstParam(raw.page));
   const page = Number.isInteger(n) && n >= 1 ? Math.min(n, MAX_PAGE) : 1;
   return { category, area, q, sort, page };
 }

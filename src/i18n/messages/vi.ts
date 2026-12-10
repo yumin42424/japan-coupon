@@ -556,6 +556,15 @@ const vi: Messages = {
   "不適切な内容": "Nội dung không phù hợp",
   "個人情報の掲載": "Đăng thông tin cá nhân",
   "写真はイメージです": "Ảnh chỉ mang tính minh họa",
+  "住所": "Địa chỉ",
+  "営業時間": "Giờ mở cửa",
+  "予約": "Đặt chỗ",
+  "利用条件": "Điều kiện sử dụng",
+  "利用期間": "Thời hạn sử dụng",
+  "この投稿を削除しますか？": "Xóa bài viết này?",
+  "このコメントを削除しますか？": "Xóa bình luận này?",
+  "この口コミを削除しますか？": "Xóa đánh giá này?",
+  "LINE・Googleでログインするアカウントのため、パスワードは設定されていません。": "Tài khoản này đăng nhập bằng LINE hoặc Google nên chưa đặt mật khẩu.",
 };
 
 export default vi;

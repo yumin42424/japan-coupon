@@ -556,6 +556,15 @@ const id: Messages = {
   "不適切な内容": "Konten tidak pantas",
   "個人情報の掲載": "Memuat data pribadi",
   "写真はイメージです": "Foto hanya ilustrasi",
+  "住所": "Alamat",
+  "営業時間": "Jam buka",
+  "予約": "Reservasi",
+  "利用条件": "Syarat penggunaan",
+  "利用期間": "Masa berlaku",
+  "この投稿を削除しますか？": "Hapus postingan ini?",
+  "このコメントを削除しますか？": "Hapus komentar ini?",
+  "この口コミを削除しますか？": "Hapus ulasan ini?",
+  "LINE・Googleでログインするアカウントのため、パスワードは設定されていません。": "Akun ini masuk dengan LINE atau Google, sehingga tidak memiliki kata sandi.",
 };
 
 export default id;

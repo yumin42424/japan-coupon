@@ -170,6 +170,16 @@ export async function toggleFavorite(couponId: string) {
       .eq("user_id", userId)
       .eq("event_type", "favorite");
   } else {
+    // 담을 때만 확인한다: 형식이 틀린 ID, 없는 쿠폰, 비공개·테스트 쿠폰은 즐겨찾기에 넣지 않는다.
+    if (!UUID_RE.test(couponId)) return;
+    const { data: target } = await supabaseAdmin
+      .from("coupons")
+      .select("id, is_active, is_demo, stores!inner(is_active, is_demo)")
+      .eq("id", couponId)
+      .maybeSingle();
+    const store = (target as unknown as { stores: { is_active: boolean; is_demo: boolean } } | null)?.stores;
+    if (!target || !target.is_active || target.is_demo || !store?.is_active || store.is_demo) return;
+
     await supabaseAdmin.from("coupon_events").insert({
       coupon_id: couponId,
       user_id: userId,

@@ -15,7 +15,7 @@ export const signupSchema = z.object({
     .string()
     .trim()
     .min(1, "ニックネームを入力してください。")
-    .max(30),
+    .max(30, "ニックネームは30文字以内で入力してください。"),
   // hidden 필드라서 외부에서 임의 문자열이 들어올 수 있다 — 유입경로 통계가 오염되지 않게 안전한 토큰 형태만 허용.
   acquisitionSource: z
     .string()
