@@ -31,16 +31,16 @@ for (const p of ["/nonexistent-page", "/areas/nope", `/coupons/${ZERO_UUID}`, `/
 }
 
 // 3. 로그인이 필요한 곳은 비로그인 상태에서 로그인으로 보낸다
-for (const p of ["/admin", "/admin/coupons", "/admin/stores", "/admin/redeem", "/admin/staff", "/staff/redeem", "/admin/notices", "/admin/landing-pages", "/mypage", "/mypage/points", "/mypage/settings", "/onboarding", "/board/write"]) {
+for (const p of ["/admin", "/admin/coupons", "/admin/stores", "/admin/stores/import", "/admin/redeem", "/admin/staff", "/admin/members", "/admin/reports", "/staff/redeem", "/admin/notices", "/admin/landing-pages", "/admin/coupons/new", "/admin/stores/new", "/admin/notices/new", "/admin/landing-pages/new", "/mypage", "/mypage/points", "/mypage/settings", "/onboarding", "/board/write"]) {
   const r = await get(p);
   check(`protected ${p} -> redirect to /login`, [302, 307, 308].includes(r.status) && r.location.includes("/login"), `got ${r.status} ${r.location}`);
 }
 
 // 4. RSC(클라이언트 이동용) 요청으로도 관리자 데이터가 새지 않는다
-for (const p of ["/admin", "/admin/coupons", "/admin/stores", "/admin/redeem", "/admin/staff", "/staff/redeem", "/admin/notices", "/admin/landing-pages"]) {
+for (const p of ["/admin", "/admin/coupons", "/admin/stores", "/admin/stores/import", "/admin/redeem", "/admin/staff", "/admin/members", "/admin/reports", "/staff/redeem", "/admin/notices", "/admin/landing-pages", "/admin/coupons/new", "/admin/stores/new", "/admin/notices/new", "/admin/landing-pages/new"]) {
   for (const extra of [{}, { "Next-Router-Prefetch": "1" }]) {
     const r = await get(p, { headers: { RSC: "1", ...extra } });
-    const leaked = /管理者ダッシュボード|会員登録数|クーポン発行数|店舗別|使用処理する|スタッフを追加|担当する店舗/.test(r.body);
+    const leaked = /管理者ダッシュボード|会員登録数|クーポン発行数|店舗別|使用処理する|スタッフを追加|担当する店舗|최근 등록 쿠폰|최근 가입 회원|매장별 이용 현황|쿠폰 관리|매장 관리|직원 관리|공지 관리|랜딩 페이지 관리|모든 매장의 쿠폰|신고 관리|매장 일괄 등록|가입한 회원|회원 목록|대시보드|쿠폰 등록|매장 등록|공지 등록|랜딩 페이지 등록|쿠폰 목록|매장 목록|공지 목록/.test(r.body);
     check(`RSC ${p}${Object.keys(extra).length ? " (prefetch)" : ""} leaks no admin content`, !leaked, "admin text found in RSC payload");
   }
 }

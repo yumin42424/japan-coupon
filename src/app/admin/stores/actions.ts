@@ -9,6 +9,7 @@ import { CATEGORIES, AREAS } from "@/lib/taxonomy";
 import { requireAdmin } from "@/lib/admin";
 import { sendLinePush, textMessage } from "@/lib/line-push";
 import { pretranslate } from "@/i18n/content";
+import { listHref, safeReturnParams } from "../_lib/list";
 
 const VALID_CATEGORIES = new Set<string>(CATEGORIES.map((c) => c.value));
 const VALID_AREAS = new Set<string>(AREAS.map((a) => a.value));
@@ -67,7 +68,11 @@ async function storeHasCustomerActivity(storeId: string): Promise<boolean> {
 }
 
 // saved: 방금 등록한 매장이 공개인지 비공개인지 (등록 화면에 안내를 띄우는 데 쓴다)
-export type StoreFormState = { error?: string; saved?: "public" | "hidden" };
+// field: 오류가 난 입력칸의 name (그 칸 아래에 오류 문구를 보여 주는 데 쓴다)
+export type StoreFormState = { error?: string; field?: string; saved?: "public" | "hidden" };
+
+// 삭제 뒤 돌아갈 매장 목록의 조건으로 허용하는 주소 값
+const LIST_KEYS = ["q", "status", "category", "area", "sort", "page"] as const;
 
 // 한국 안에 있는 매장만 등록하므로 좌표도 한국 범위로 검증한다 (위도/경도를 뒤바꿔 넣는 실수 방지).
 const KOREA_LAT = { min: 33, max: 39 };
@@ -81,7 +86,7 @@ function parseStoreCoordinates(
   const hasLng = !!longitudeRaw?.trim();
   if (!hasLat && !hasLng) return { latitude: null, longitude: null };
   if (hasLat !== hasLng) {
-    return { latitude: null, longitude: null, error: "緯度と経度は両方入力してください。" };
+    return { latitude: null, longitude: null, error: "위도와 경도는 둘 다 입력해 주세요." };
   }
   const latitude = Number(latitudeRaw);
   const longitude = Number(longitudeRaw);
@@ -96,7 +101,7 @@ function parseStoreCoordinates(
     return {
       latitude: null,
       longitude: null,
-      error: "緯度・経度は韓国国内の値で入力してください（緯度33〜39、経度124〜132）。",
+      error: "위도·경도는 한국 안의 값으로 입력해 주세요(위도 33~39, 경도 124~132).",
     };
   }
   return { latitude, longitude };
@@ -108,11 +113,15 @@ function checkStoreTextLengths(v: {
   address?: string;
   businessHours?: string;
   reservationInfo?: string;
-}): string | null {
-  if (v.name.length > MAX_TEXT.name) return "店舗名は100文字以内で入力してください。";
-  if ((v.address?.length ?? 0) > MAX_TEXT.address) return "住所は200文字以内で入力してください。";
-  if ((v.businessHours?.length ?? 0) > MAX_TEXT.businessHours) return "営業時間は200文字以内で入力してください。";
-  if ((v.reservationInfo?.length ?? 0) > MAX_TEXT.reservationInfo) return "予約方法は300文字以内で入力してください。";
+}): { error: string; field: string } | null {
+  if (v.name.length > MAX_TEXT.name) return { error: "매장명은 100자 이내로 입력해 주세요.", field: "name" };
+  if ((v.address?.length ?? 0) > MAX_TEXT.address) return { error: "주소는 200자 이내로 입력해 주세요.", field: "address" };
+  if ((v.businessHours?.length ?? 0) > MAX_TEXT.businessHours) {
+    return { error: "영업시간은 200자 이내로 입력해 주세요.", field: "businessHours" };
+  }
+  if ((v.reservationInfo?.length ?? 0) > MAX_TEXT.reservationInfo) {
+    return { error: "예약 방법은 300자 이내로 입력해 주세요.", field: "reservationInfo" };
+  }
   return null;
 }
 
@@ -129,7 +138,7 @@ export async function createStore(
   const popularWithJapanese = formData.get("popularWithJapanese") === "on";
   // 체크하지 않으면 비공개로 등록한다(DB 기본값은 공개라서 항상 값을 직접 넣는다).
   const isActive = formData.get("isActive") === "on";
-  // 「公開時にLINE通知を送らない」: 시범 매장·재공개 등 알림을 보내고 싶지 않을 때
+  // "공개할 때 LINE 알림을 보내지 않음": 시범 매장·재공개 등 알림을 보내고 싶지 않을 때
   const skipNotice = formData.get("skipNotice") === "on";
   const address = (formData.get("address") as string)?.trim();
   const businessHours = (formData.get("businessHours") as string)?.trim();
@@ -139,15 +148,15 @@ export async function createStore(
     formData.get("longitude") as string
   );
 
-  if (!name) return { error: "店舗名を入力してください。" };
+  if (!name) return { error: "매장명을 입력해 주세요.", field: "name" };
   const lengthError = checkStoreTextLengths({ name, address, businessHours, reservationInfo });
-  if (lengthError) return { error: lengthError };
-  if (coordError) return { error: coordError };
+  if (lengthError) return lengthError;
+  if (coordError) return { error: coordError, field: "latitude" };
   if (!VALID_CATEGORIES.has(category)) {
-    return { error: "カテゴリを選択してください。" };
+    return { error: "업종을 선택해 주세요.", field: "category" };
   }
   if (!VALID_AREAS.has(area)) {
-    return { error: "エリアを選択してください。" };
+    return { error: "지역을 선택해 주세요.", field: "area" };
   }
 
   const { error } = await supabaseAdmin.from("stores").insert({
@@ -165,7 +174,7 @@ export async function createStore(
   });
 
   if (error) {
-    return { error: "登録に失敗しました。" };
+    return { error: "등록하지 못했습니다. 잠시 후 다시 시도해 주세요." };
   }
 
   if (shouldAnnounceStore({ wasPublic: false, isPublic: isActive, isDemo: false, hasCustomerActivity: false, skipNotice })) {
@@ -191,7 +200,7 @@ export async function updateStore(
   const lineAvailable = formData.get("lineAvailable") === "on";
   const popularWithJapanese = formData.get("popularWithJapanese") === "on";
   const isActive = formData.get("isActive") === "on";
-  // 「公開時にLINE通知を送らない」: 시범 매장·재공개 등 알림을 보내고 싶지 않을 때
+  // "공개할 때 LINE 알림을 보내지 않음": 시범 매장·재공개 등 알림을 보내고 싶지 않을 때
   const skipNotice = formData.get("skipNotice") === "on";
   const address = (formData.get("address") as string)?.trim();
   const businessHours = (formData.get("businessHours") as string)?.trim();
@@ -201,15 +210,15 @@ export async function updateStore(
     formData.get("longitude") as string
   );
 
-  if (!name) return { error: "店舗名を入力してください。" };
+  if (!name) return { error: "매장명을 입력해 주세요.", field: "name" };
   const lengthError = checkStoreTextLengths({ name, address, businessHours, reservationInfo });
-  if (lengthError) return { error: lengthError };
-  if (coordError) return { error: coordError };
+  if (lengthError) return lengthError;
+  if (coordError) return { error: coordError, field: "latitude" };
   if (!VALID_CATEGORIES.has(category)) {
-    return { error: "カテゴリを選択してください。" };
+    return { error: "업종을 선택해 주세요.", field: "category" };
   }
   if (!VALID_AREAS.has(area)) {
-    return { error: "エリアを選択してください。" };
+    return { error: "지역을 선택해 주세요.", field: "area" };
   }
 
   // 공개 여부가 바뀌는지 보려고 저장 전 상태를 읽는다 (비공개 → 공개가 되는 순간에 "새 매장" 알림)
@@ -237,7 +246,7 @@ export async function updateStore(
     .eq("id", storeId);
 
   if (error) {
-    return { error: "更新に失敗しました。" };
+    return { error: "저장하지 못했습니다. 잠시 후 다시 시도해 주세요." };
   }
 
   // 저장 전 상태를 못 읽었으면(before 없음) 이미 공개였던 것으로 보고 알리지 않는다.
@@ -253,12 +262,13 @@ export async function updateStore(
   pretranslate([name, address, businessHours, reservationInfo]);
   revalidatePath("/admin/stores");
   revalidatePath("/admin/coupons");
-  redirect("/admin/stores");
+  redirect("/admin/stores?notice=updated");
 }
 
-export async function deleteStore(storeId: string) {
+// returnTo: 삭제를 누른 목록의 조건(검색어·필터·페이지). 처리 뒤 같은 목록으로 돌아가 결과를 알려 준다.
+export async function deleteStore(storeId: string, returnTo: string) {
   await requireAdmin();
-  // 매장을 지우면 소속 쿠폰·리뷰·회원의 이용 기록이 연쇄로 함께 지워진다 — 이력이 있으면 삭제 대신 "掲載停止"로 바꾼다.
+  // 매장을 지우면 소속 쿠폰·리뷰·회원의 이용 기록이 연쇄로 함께 지워진다 — 이력이 있으면 삭제 대신 비공개로 바꾼다.
   // 확인 중 하나라도 실패하면 "이력 없음"으로 보지 않는다 — 지우면 되돌릴 수 없으므로 비공개로만 바꾼다.
   const { data: coupons, error: couponError } = await supabaseAdmin.from("coupons").select("id").eq("store_id", storeId);
   const couponIds = (coupons ?? []).map((c) => c.id);
@@ -279,11 +289,16 @@ export async function deleteStore(storeId: string) {
     else hasHistory = count > 0;
   }
   if (checkFailed) Sentry.captureException(new Error("store delete: history check failed"));
+  // 아래 notice 는 화면에 결과를 알려 주기 위한 값일 뿐이고, 무엇을 지우고 무엇을 비공개로 돌릴지는 위 판단 그대로다.
+  let notice: string;
   if (checkFailed || hasHistory) {
-    await supabaseAdmin.from("stores").update({ is_active: false }).eq("id", storeId);
+    const { error: hideError } = await supabaseAdmin.from("stores").update({ is_active: false }).eq("id", storeId);
+    notice = hideError ? "delete_failed" : checkFailed ? "deactivated_unchecked" : "deactivated";
   } else {
-    await supabaseAdmin.from("stores").delete().eq("id", storeId);
+    const { error: deleteError } = await supabaseAdmin.from("stores").delete().eq("id", storeId);
+    notice = deleteError ? "delete_failed" : "deleted";
   }
   revalidatePath("/admin/stores");
   revalidatePath("/admin/coupons");
+  redirect(listHref("/admin/stores", { ...safeReturnParams(returnTo, LIST_KEYS), notice }));
 }

@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdminPage } from "@/lib/admin";
-import { EditCouponForm } from "./edit-coupon-form";
 import { getCouponDiscountPercent } from "@/lib/sales";
+import { PageHeader } from "@/components/admin/page-header";
+import { Notice } from "@/components/admin/notice";
+import { EditCouponForm } from "./edit-coupon-form";
 
 export default async function EditCouponPage({
   params,
@@ -12,7 +14,7 @@ export default async function EditCouponPage({
   await requireAdminPage();
   const { id } = await params;
 
-  const [{ data: coupon }, { data: stores }] = await Promise.all([
+  const [couponRes, storesRes] = await Promise.all([
     supabaseAdmin
       .from("coupons")
       .select(
@@ -23,18 +25,23 @@ export default async function EditCouponPage({
     supabaseAdmin.from("stores").select("id, name").order("name"),
   ]);
 
-  if (!coupon) notFound();
+  const coupon = couponRes.data;
+  // 형식이 틀린 ID(22P02)는 없는 쿠폰으로 본다. 그 밖의 읽기 실패는 "없음"이 아니라 오류로 알린다.
+  const loadFailed = (!!couponRes.error && couponRes.error.code !== "22P02") || !!storesRes.error;
+  if (!coupon && !loadFailed) notFound();
   // 할인율은 20261206 마이그레이션으로 추가되는 컬럼이라 따로 읽는다(없으면 빈 칸).
-  const discountPercent = await getCouponDiscountPercent(id);
+  const discountPercent = coupon ? await getCouponDiscountPercent(id) : null;
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-10">
-      <h1 className="text-h1 font-display tracking-tight">
-        クーポンを編集
-      </h1>
-      <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-card">
-        <EditCouponForm coupon={{ ...coupon, discount_percent: discountPercent }} stores={stores ?? []} />
-      </section>
-    </main>
+    <>
+      <PageHeader title="쿠폰 수정" back={{ href: "/admin/coupons", label: "쿠폰 목록" }} />
+      <div className="mt-6">
+        {loadFailed || !coupon ? (
+          <Notice tone="error">쿠폰 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</Notice>
+        ) : (
+          <EditCouponForm coupon={{ ...coupon, discount_percent: discountPercent }} stores={storesRes.data ?? []} />
+        )}
+      </div>
+    </>
   );
 }

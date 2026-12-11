@@ -34,13 +34,13 @@ export function RedeemForm({
 
   if (state.step === "done") {
     return (
-      <div className="rounded-2xl border border-success/40 bg-success/10 p-6 text-center">
+      <div className="border border-success bg-card p-5 text-center">
         <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
         <p className="mt-2 text-h3 text-success">
           {t("使用処理が完了しました")}
         </p>
         {state.couponTitle && (
-          <div className="mt-3 rounded-lg bg-card px-4 py-3 text-left">
+          <div className="mt-3 border border-border bg-background px-4 py-3 text-left">
             <p className="text-caption text-muted">{state.storeName}</p>
             <p className="text-body font-bold text-primary">{state.couponTitle}</p>
             <p className="mt-1 text-body">
@@ -75,7 +75,7 @@ export function RedeemForm({
   if (state.step === "found") {
     const preview = computeRedemptionAmounts(bill, state.discountPercent);
     return (
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+      <div className="border border-border bg-card p-5">
         <p className="text-caption text-muted">{state.storeName}</p>
         <p className="text-h3 text-primary">{state.couponTitle}</p>
         <p className="mt-2 text-body">
@@ -98,7 +98,7 @@ export function RedeemForm({
               value={bill}
               onChange={(e) => setBill(e.target.value)}
               placeholder="50000"
-              className="rounded-lg border border-border bg-background px-3.5 py-2.5 text-h3 font-bold outline-none focus:border-primary"
+              className="field num text-h3"
             />
           </label>
           <p className="text-caption text-muted">
@@ -125,7 +125,7 @@ export function RedeemForm({
           <button
             type="submit"
             disabled={pending}
-            className="btn-glossy flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+            className="btn btn-primary btn-lg w-full"
           >
             <TicketCheck className="h-4 w-4" />
             {t("使用処理する")}
@@ -146,7 +146,7 @@ export function RedeemForm({
           setCode(e.target.value);
         }}
         placeholder={t("クーポンコード")}
-        className="rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-body outline-none focus:border-primary"
+        className="field font-mono"
       />
 
       {state.step === "used" && (
@@ -196,7 +196,7 @@ export function RedeemForm({
         <button
           type="submit"
           disabled={pending}
-          className="btn-glossy flex items-center justify-center gap-2 self-start rounded-lg px-5 py-2.5 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+          className="btn btn-primary self-start"
         >
           <Search className="h-4 w-4" />
           {t("検索")}

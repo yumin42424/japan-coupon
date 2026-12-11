@@ -1,57 +1,74 @@
 "use client";
 
-import { useActionState, useRef, useEffect } from "react";
-import { AlertCircle } from "lucide-react";
-import { createNotice, type NoticeFormState } from "./actions";
+import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { Field, RequiredNote } from "@/components/admin/field";
+import { Notice } from "@/components/admin/notice";
+import { useKeepForm } from "@/components/admin/use-keep-form";
+import { createNotice, updateNotice, type NoticeFormState } from "./actions";
 
 const initialState: NoticeFormState = {};
 
-export function NoticeForm() {
-  const [state, formAction, pending] = useActionState(createNotice, initialState);
+// 공지 등록·수정 폼. notice 가 있으면 수정(저장 뒤 서버가 목록으로 보낸다), 없으면 등록(성공하면 칸을 비우고 안내를 띄운다).
+export function NoticeForm({ notice }: { notice?: { id: string; title: string; body: string } }) {
+  const action = notice ? updateNotice.bind(null, notice.id) : createNotice;
+  const { state, pending, formProps } = useKeepForm(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
+  const invalid = (name: string) =>
+    state.field === name ? { "aria-invalid": true as const, "aria-describedby": `${name}-error` } : {};
 
   useEffect(() => {
-    if (!pending && !state.error) {
-      formRef.current?.reset();
-    }
-  }, [pending, state.error]);
+    if (state.saved) formRef.current?.reset();
+  }, [state]);
 
   return (
-    <form ref={formRef} action={formAction} className="mt-3 flex flex-col gap-3">
-      <label className="flex flex-col gap-1 text-body font-medium">
-        タイトル
+    <form ref={formRef} {...formProps} className="flex max-w-3xl flex-col gap-5">
+      {state.saved && !pending && (
+        <Notice tone="success">
+          공지를 등록했습니다.{" "}
+          <Link href="/admin/notices" className="underline underline-offset-4">
+            공지 목록 보기
+          </Link>
+        </Notice>
+      )}
+
+      <Field label="제목" htmlFor="title" required hint="100자 이내" error={state.field === "title" ? state.error : undefined}>
         <input
+          id="title"
           type="text"
           name="title"
           required
-          className="rounded-lg border border-border bg-background px-3 py-2 font-normal outline-none focus:border-primary"
+          maxLength={100}
+          defaultValue={notice?.title ?? ""}
+          className="field"
+          {...invalid("title")}
         />
-      </label>
+      </Field>
 
-      <label className="flex flex-col gap-1 text-body font-medium">
-        本文
+      <Field label="본문" htmlFor="body" required hint="5000자 이내" error={state.field === "body" ? state.error : undefined}>
         <textarea
+          id="body"
           name="body"
           required
-          rows={5}
-          className="rounded-lg border border-border bg-background px-3 py-2 font-normal outline-none focus:border-primary"
+          rows={notice ? 12 : 8}
+          maxLength={5000}
+          defaultValue={notice?.body ?? ""}
+          className="field"
+          {...invalid("body")}
         />
-      </label>
+      </Field>
 
-      {state.error && (
-        <p className="flex items-center gap-1.5 text-body text-primary" role="alert">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {state.error}
-        </p>
-      )}
+      {state.error && <Notice tone="error">{state.error}</Notice>}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="btn-glossy self-start rounded-lg px-4 py-2 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
-      >
-        {pending ? "登録中..." : "投稿する"}
-      </button>
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
+        <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary">
+          {pending ? (notice ? "저장 중…" : "등록 중…") : notice ? "저장" : "공지 등록"}
+        </button>
+        <Link href="/admin/notices" className="btn btn-quiet">
+          {notice ? "취소" : "목록으로"}
+        </Link>
+        <RequiredNote />
+      </div>
     </form>
   );
 }

@@ -1,7 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { AlertCircle, CheckCircle2, ClipboardCopy, MapPin } from "lucide-react";
+import Link from "next/link";
+import { SectionHeading } from "@/components/admin/page-header";
+import { Notice } from "@/components/admin/notice";
+import { TableWrap, Td, Th } from "@/components/admin/data-table";
 import { runImport, type ImportState } from "./actions";
 import { CATEGORIES, AREAS } from "@/lib/taxonomy";
 import { STORE_IMPORT_TEMPLATE } from "@/lib/store-import";
@@ -24,14 +27,14 @@ function CopyButton({ text, label }: { text: string; label: string }) {
           setDone(false);
         }
       }}
-      className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-caption font-medium text-muted transition hover:border-primary/40 hover:text-foreground"
+      className="btn btn-quiet btn-sm"
     >
-      <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
-      {done ? "복사됨" : label}
+      {done ? "복사했습니다" : label}
     </button>
   );
 }
 
+// 붙여 넣는 칸은 값(value)을 직접 들고 있어서, 미리보기·오류 뒤에도 내용이 지워지지 않는다.
 export function ImportForm() {
   const [state, formAction, pending] = useActionState(runImport, initialState);
   const [text, setText] = useState("");
@@ -39,44 +42,36 @@ export function ImportForm() {
   const okCount = drafts.filter((d) => d.problems.length === 0).length;
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-h3">1. 매장에 보낼 양식</h2>
-          <CopyButton text={STORE_IMPORT_TEMPLATE} label="양식 복사" />
-        </div>
-        <p className="mt-1 text-caption text-muted">
-          카카오톡 등으로 매장에 보내 채워 달라고 하세요. 여러 매장이면 매장 사이에 <code>---</code> 한 줄을 넣습니다.
-          업종·지역은 한국어로 적어도 됩니다(예: 피부과 → 美容医療・クリニック, 압구정·청담 → 江南).
+    <div className="flex flex-col gap-8">
+      <section>
+        <SectionHeading title="1. 매장에 보낼 양식" aside={<CopyButton text={STORE_IMPORT_TEMPLATE} label="양식 복사" />} />
+        <p className="mt-3 text-caption text-muted">
+          메신저 등으로 매장에 보내 채워 달라고 하세요. 여러 매장이면 매장 사이에 <code className="font-mono">---</code> 한 줄을 넣습니다.
+          업종과 지역은 한국어로 적어도 됩니다(예: 피부과 → 의료, 압구정·청담 → 강남).
         </p>
-        <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-lg bg-background p-3 text-caption">{STORE_IMPORT_TEMPLATE}</pre>
+        <pre className="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap border border-border bg-card p-3 font-mono text-label">
+          {STORE_IMPORT_TEMPLATE}
+        </pre>
       </section>
 
-      <form action={formAction} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-card">
-        <h2 className="text-h3">2. 받은 내용 붙여넣기</h2>
+      <form action={formAction} className="flex flex-col gap-3">
+        <SectionHeading title="2. 받은 내용 붙여넣기" />
+        <label htmlFor="import-text" className="sr-only">
+          매장이 채워 보낸 내용
+        </label>
         <textarea
+          id="import-text"
           name="text"
           required
           rows={14}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={"매장명: 서울피부과\n업종: 피부과\n지역: 압구정\n…\n---\n매장명: …"}
-          className="rounded-lg border border-border bg-background px-3 py-2 font-mono text-caption outline-none focus:border-primary"
+          className="field font-mono text-caption"
         />
-        {state.error && (
-          <p className="flex items-center gap-1.5 text-body text-primary" role="alert">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {state.error}
-          </p>
-        )}
+        {state.error && <Notice tone="error">{state.error}</Notice>}
         <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            name="intent"
-            value="preview"
-            disabled={pending}
-            className="rounded-lg border border-border px-4 py-2 text-body font-bold transition hover:border-primary/40 disabled:opacity-50"
-          >
+          <button type="submit" name="intent" value="preview" disabled={pending} aria-busy={pending} className="btn btn-outline">
             {pending ? "확인 중…" : "미리보기"}
           </button>
           <button
@@ -84,106 +79,110 @@ export function ImportForm() {
             name="intent"
             value="commit"
             disabled={pending || drafts.length === 0 || okCount === 0}
-            className="btn-glossy rounded-lg px-4 py-2 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
+            className="btn btn-primary"
           >
-            문제 없는 {okCount}곳 등록(비공개)
+            문제 없는 {okCount}곳 등록 (비공개)
           </button>
         </div>
         <p className="text-caption text-muted">
           미리보기를 먼저 확인하세요. 등록하면 매장과 「お会計n%OFF」 쿠폰이 <b>비공개</b>로 만들어지고, 매장 관리에서 내용을 확인한 뒤 공개합니다.
-          빨간 문제가 있는 매장은 등록하지 않습니다.
+          &lsquo;문제&rsquo;가 표시된 매장은 등록하지 않습니다.
         </p>
       </form>
 
       {drafts.length > 0 && (
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-card">
-          <h2 className="text-h3">3. 미리보기 ({drafts.length}곳)</h2>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-caption">
+        <section>
+          <SectionHeading title="3. 미리보기" aside={`${drafts.length}곳`} />
+          <div className="mt-3">
+            <TableWrap label="일괄 등록 미리보기" minWidth="52rem">
               <thead>
-                <tr className="border-b border-border text-left text-muted">
-                  <th className="py-2 pr-3 font-medium">매장명</th>
-                  <th className="py-2 pr-3 font-medium">업종</th>
-                  <th className="py-2 pr-3 font-medium">지역</th>
-                  <th className="py-2 pr-3 font-medium">할인</th>
-                  <th className="py-2 pr-3 font-medium">종료일</th>
-                  <th className="py-2 pr-3 font-medium">좌표</th>
-                  <th className="py-2 font-medium">확인 사항</th>
+                <tr>
+                  <Th>매장명</Th>
+                  <Th>업종</Th>
+                  <Th>지역</Th>
+                  <Th>할인</Th>
+                  <Th>종료일</Th>
+                  <Th>좌표</Th>
+                  <Th>확인 사항</Th>
                 </tr>
               </thead>
               <tbody>
                 {drafts.map((d, i) => (
-                  <tr key={`${d.name}-${i}`} className="border-b border-border align-top last:border-0">
-                    <td className="py-2 pr-3 font-medium">{d.name || "—"}</td>
-                    <td className="py-2 pr-3">{categoryKo(d.category)}</td>
-                    <td className="py-2 pr-3">{areaKo(d.area)}</td>
-                    <td className="py-2 pr-3">{d.discountPercent ? `${d.discountPercent}%` : "—"}</td>
-                    <td className="py-2 pr-3">{d.validTo}</td>
-                    <td className="py-2 pr-3">
-                      {d.latitude !== null ? (
-                        <span className="inline-flex items-center gap-0.5 text-success">
-                          <MapPin className="h-3 w-3" />
-                          있음
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="py-2">
+                  <tr key={`${d.name}-${i}`}>
+                    <Td className="max-w-[14rem] font-bold">{d.name || "—"}</Td>
+                    <Td className="whitespace-nowrap">{categoryKo(d.category)}</Td>
+                    <Td className="whitespace-nowrap">{areaKo(d.area)}</Td>
+                    <Td className="num whitespace-nowrap font-normal!">{d.discountPercent ? `${d.discountPercent}%` : "—"}</Td>
+                    <Td className="num whitespace-nowrap font-normal!">{d.validTo}</Td>
+                    <Td className="whitespace-nowrap">{d.latitude !== null ? "있음" : "—"}</Td>
+                    <Td className="max-w-[20rem]">
                       {d.problems.map((p) => (
-                        <p key={p} className="text-primary">✕ {p}</p>
+                        <p key={p} className="font-medium text-primary">
+                          문제: {p}
+                        </p>
                       ))}
                       {d.warnings.map((w) => (
-                        <p key={w} className="text-muted">· {w}</p>
+                        <p key={w} className="text-muted">
+                          참고: {w}
+                        </p>
                       ))}
                       {d.problems.length === 0 && d.warnings.length === 0 && <p className="text-success">등록 가능</p>}
-                    </td>
+                    </Td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </TableWrap>
           </div>
         </section>
       )}
 
       {state.created && (
-        <section className="rounded-2xl border border-success/40 bg-success/5 p-5">
-          <h2 className="flex items-center gap-1.5 text-h3 text-success">
-            <CheckCircle2 className="h-5 w-5" />
-            {state.created.length}곳을 비공개로 등록했습니다
-          </h2>
-          <p className="mt-1 text-caption text-muted">
-            아래 <b>직원 초대 링크</b>를 각 매장에 보내세요(48시간 유효). 매장 담당자가 링크를 열고 가입·로그인하면 그 매장 직원으로 자동 연결되어,
-            휴대폰에서 QR 처리와 매출을 볼 수 있습니다. 공개는 「店舗管理」에서 내용을 확인한 뒤 하세요.
-          </p>
-          <ul className="mt-3 flex flex-col gap-2">
-            {state.created.map((c) => (
-              <li key={c.storeId} className="rounded-lg border border-border bg-card p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{c.name}</span>
-                  <span className="flex gap-1.5">
-                    <a href={`/admin/stores/${c.storeId}/edit`} className="rounded-lg border border-border px-2.5 py-1 text-caption font-medium text-muted hover:text-foreground">
-                      편집
-                    </a>
-                    <CopyButton text={c.inviteUrl} label="초대 링크 복사" />
-                  </span>
-                </div>
-                <p className="mt-1 break-all font-mono text-label text-muted">{c.inviteUrl}</p>
-              </li>
-            ))}
-          </ul>
-          {state.failed && state.failed.length > 0 && (
-            <div className="mt-4">
-              <p className="text-body font-bold text-primary">등록하지 않은 매장</p>
-              <ul className="mt-1 list-disc pl-5 text-caption">
-                {state.failed.map((f, i) => (
-                  <li key={`${f.name}-${i}`}>
-                    {f.name}: {f.reason}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+        <section>
+          <SectionHeading title="4. 등록 결과" />
+          <div className="mt-3 flex flex-col gap-3">
+            <Notice tone={state.created.length > 0 ? "success" : "error"}>
+              {state.created.length > 0
+                ? `${state.created.length}곳을 비공개로 등록했습니다.`
+                : "등록된 매장이 없습니다. 아래 사유를 확인해 주세요."}
+            </Notice>
+            {state.created.length > 0 && (
+              <>
+                <p className="text-caption text-muted">
+                  아래 <b>직원 초대 링크</b>를 각 매장에 보내세요(48시간 유효). 매장 담당자가 링크를 열고 가입 또는 로그인하면 그 매장 직원으로 자동
+                  연결되어, 휴대폰에서 QR 처리와 매출을 볼 수 있습니다. 공개는 매장 관리에서 내용을 확인한 뒤 하세요. 링크는 이 화면을 벗어나면
+                  다시 볼 수 없으니 지금 복사해 두세요(직원 관리에서 새로 만들 수 있습니다).
+                </p>
+                <ul className="border border-border bg-card">
+                  {state.created.map((c) => (
+                    <li key={c.storeId} className="border-b border-border px-3 py-3 last:border-b-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold">{c.name}</span>
+                        <span className="flex flex-wrap gap-2">
+                          <Link href={`/admin/stores/${c.storeId}/edit`} className="btn btn-quiet btn-sm">
+                            수정
+                          </Link>
+                          <CopyButton text={c.inviteUrl} label="초대 링크 복사" />
+                        </span>
+                      </div>
+                      <p className="mt-1 break-all font-mono text-label text-muted">{c.inviteUrl}</p>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {state.failed && state.failed.length > 0 && (
+              <div>
+                <p className="text-caption font-bold text-primary">등록하지 않은 매장</p>
+                <ul className="mt-1 list-disc pl-5 text-caption">
+                  {state.failed.map((f, i) => (
+                    <li key={`${f.name}-${i}`}>
+                      {f.name}: {f.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </section>
       )}
     </div>

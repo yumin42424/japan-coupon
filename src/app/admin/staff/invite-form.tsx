@@ -1,24 +1,26 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { AlertCircle, ClipboardCopy, Link2 } from "lucide-react";
-import { createInviteLink, type InviteState } from "./actions";
+import { useState } from "react";
+import { Field } from "@/components/admin/field";
+import { Notice } from "@/components/admin/notice";
+import { useKeepForm } from "@/components/admin/use-keep-form";
 import { formatDateTimeKST } from "@/lib/date";
+import { createInviteLink, type InviteState } from "./actions";
 
 const initialState: InviteState = {};
 
+// 매장을 골라 직원 초대 링크(48시간)를 만든다. 링크는 DB에 저장되지 않고 화면에만 나오므로 바로 복사해서 보낸다.
 export function InviteForm({ stores }: { stores: { id: string; name: string }[] }) {
-  const [state, formAction, pending] = useActionState(createInviteLink, initialState);
+  const { state, pending, formProps } = useKeepForm(createInviteLink, initialState);
   const [copied, setCopied] = useState(false);
 
   return (
-    <div className="mt-3 flex flex-col gap-3">
-      <form action={formAction} className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-body font-medium">
-          店舗
-          <select name="storeId" required defaultValue="" className="rounded-lg border border-border bg-background px-3 py-2 font-normal outline-none focus:border-primary">
+    <div className="mt-3 flex flex-col gap-4">
+      <form {...formProps} className="flex flex-col gap-4">
+        <Field label="매장" htmlFor="invite-storeId" required>
+          <select id="invite-storeId" name="storeId" required defaultValue="" className="field">
             <option value="" disabled>
-              選択してください
+              매장을 선택하세요
             </option>
             {stores.map((s) => (
               <option key={s.id} value={s.id}>
@@ -26,28 +28,23 @@ export function InviteForm({ stores }: { stores: { id: string; name: string }[] 
               </option>
             ))}
           </select>
-        </label>
-        <button
-          type="submit"
-          disabled={pending}
-          className="btn-glossy inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-body font-bold text-primary-foreground transition hover:brightness-105 disabled:opacity-50"
-        >
-          <Link2 className="h-4 w-4" aria-hidden="true" />
-          招待リンクを作る
-        </button>
+        </Field>
+        <div>
+          <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary">
+            {pending ? "만드는 중…" : "초대 링크 만들기"}
+          </button>
+        </div>
       </form>
-      {state.error && (
-        <p className="flex items-center gap-1.5 text-body text-primary" role="alert">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {state.error}
-        </p>
-      )}
+
+      {state.error && <Notice tone="error">{state.error}</Notice>}
+
       {state.url && (
-        <div className="rounded-lg border border-border bg-background p-3">
+        <div className="border border-border bg-background px-3 py-3" role="status">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-caption text-muted">
-              「{state.storeName}」 ・ {state.expiresAt ? formatDateTimeKST(state.expiresAt) : ""} まで有効
-            </span>
+            <p className="text-caption">
+              <span className="font-bold">「{state.storeName}」</span> 초대 링크를 만들었습니다.{" "}
+              <span className="text-muted">{state.expiresAt ? `${formatDateTimeKST(state.expiresAt)} 까지 유효` : ""}</span>
+            </p>
             <button
               type="button"
               onClick={async () => {
@@ -59,13 +56,12 @@ export function InviteForm({ stores }: { stores: { id: string; name: string }[] 
                   setCopied(false);
                 }
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-caption font-medium text-muted hover:text-foreground"
+              className="btn btn-quiet btn-sm"
             >
-              <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
-              {copied ? "コピーしました" : "コピー"}
+              {copied ? "복사했습니다" : "링크 복사"}
             </button>
           </div>
-          <p className="mt-1 break-all font-mono text-label">{state.url}</p>
+          <p className="mt-2 break-all font-mono text-label">{state.url}</p>
         </div>
       )}
     </div>
