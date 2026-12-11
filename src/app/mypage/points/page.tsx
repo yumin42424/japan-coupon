@@ -63,7 +63,7 @@ export default async function PointsPage() {
       <p className="eyebrow mb-1.5 text-primary">Points</p>
       <h1 className="text-h1 mt-3">{t("ポイント")}</h1>
 
-      <section className="mt-6 border border-border bg-card p-5 shadow-elevated">
+      <section className="mt-6 border border-border bg-card p-5">
         <p className="text-caption text-muted">{t("現在の保有ポイント")}</p>
         <p className="mt-1 flex items-center gap-2 text-display font-bold text-primary">
           <Coins className="h-7 w-7" />

@@ -201,7 +201,7 @@ export default async function Home() {
         {/* 모바일·태블릿: 글자 아래에 사진 한 장 (화면 폭에 맞춰도 원본 해상도 안쪽) */}
         <figure className="lg:hidden">
           <div className="relative aspect-[3/2] w-full bg-background-alt sm:aspect-[2/1]">
-            <Image src={AREA_IMAGES.myeongdong ?? ""} alt="" fill priority sizes="100vw" className="object-cover" />
+            <Image src={AREA_IMAGES.myeongdong ?? ""} alt="" fill preload sizes="100vw" className="object-cover" />
           </div>
           <figcaption className="flex items-baseline gap-3 px-5 py-2.5 sm:px-6">
             <span className="font-display text-[1.0625rem] font-bold">{t("明洞")}</span>

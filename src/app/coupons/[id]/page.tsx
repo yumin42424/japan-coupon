@@ -329,7 +329,7 @@ export default async function CouponDetailPage({
                   src={CATEGORY_IMAGES[store.category]}
                   alt=""
                   fill
-                  priority
+                  preload
                   sizes="(min-width: 1024px) 640px, 100vw"
                   className="object-cover"
                 />

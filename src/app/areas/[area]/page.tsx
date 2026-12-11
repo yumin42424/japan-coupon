@@ -137,7 +137,7 @@ export default async function AreaPage({
       {/* エリア写真（ある地域だけ）。実店舗ではなく街のイメージ */}
       {areaImage && (
         <div className="relative mx-auto aspect-[3/1] w-full max-w-6xl overflow-hidden bg-background-alt lg:mt-8 lg:aspect-[4/1] lg:w-[calc(100%-3rem)]">
-          <Image src={areaImage} alt="" fill priority sizes="(min-width: 1152px) 1104px, 100vw" className="object-cover" />
+          <Image src={areaImage} alt="" fill preload sizes="(min-width: 1152px) 1104px, 100vw" className="object-cover" />
         </div>
       )}
 

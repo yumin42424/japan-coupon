@@ -376,7 +376,7 @@ async function CouponListSection({
                           </p>
                           <div className="mt-2 flex items-center gap-3">
                             <CouponQR code={item.id} />
-                            <p className="num min-w-0 select-all break-all border border-border bg-background px-2.5 py-1.5 text-caption font-normal">
+                            <p className="min-w-0 select-all break-all border border-border bg-background px-2.5 py-1.5 font-mono text-caption">
                               {item.id}
                             </p>
                           </div>

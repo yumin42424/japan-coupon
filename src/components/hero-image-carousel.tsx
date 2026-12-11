@@ -57,7 +57,7 @@ export function HeroImageCarousel({
             alt=""
             fill
             sizes="(min-width: 1024px) 40vw, 100vw"
-            priority={i === 0}
+            preload={i === 0}
             className={`object-cover transition-opacity duration-1000 ease-in-out motion-reduce:transition-none ${
               i === index ? "opacity-100" : "opacity-0"
             }`}
