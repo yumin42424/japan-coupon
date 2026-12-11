@@ -23,15 +23,6 @@ export function NoticeForm({ notice }: { notice?: { id: string; title: string; b
 
   return (
     <form ref={formRef} {...formProps} className="flex max-w-3xl flex-col gap-5">
-      {state.saved && !pending && (
-        <Notice tone="success">
-          공지를 등록했습니다.{" "}
-          <Link href="/admin/notices" className="underline underline-offset-4">
-            공지 목록 보기
-          </Link>
-        </Notice>
-      )}
-
       <Field label="제목" htmlFor="title" required hint="100자 이내" error={state.field === "title" ? state.error : undefined}>
         <input
           id="title"
@@ -59,6 +50,15 @@ export function NoticeForm({ notice }: { notice?: { id: string; title: string; b
       </Field>
 
       {state.error && <Notice tone="error">{state.error}</Notice>}
+      {/* 성공 안내도 오류와 같이 누른 버튼 바로 위에 둔다(폼 맨 위에 두면 긴 폼에서는 화면 밖이다). */}
+      {state.saved && !pending && (
+        <Notice tone="success">
+          공지를 등록했습니다.{" "}
+          <Link href="/admin/notices" className="underline underline-offset-4">
+            공지 목록 보기
+          </Link>
+        </Notice>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary">

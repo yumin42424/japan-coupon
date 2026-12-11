@@ -24,15 +24,6 @@ export function LandingPageForm() {
 
   return (
     <form ref={formRef} {...formProps} className="flex max-w-3xl flex-col gap-5">
-      {state.saved && !pending && (
-        <Notice tone="success">
-          랜딩 페이지 <span className="font-mono">/lp/{state.saved}</span> 를 만들었습니다.{" "}
-          <Link href="/admin/landing-pages" className="underline underline-offset-4">
-            목록 보기
-          </Link>
-        </Notice>
-      )}
-
       <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
         <Field
           label="주소 이름 (slug)"
@@ -90,6 +81,15 @@ export function LandingPageForm() {
       </div>
 
       {state.error && <Notice tone="error">{state.error}</Notice>}
+      {/* 성공 안내도 오류와 같이 누른 버튼 바로 위에 둔다(폼 맨 위에 두면 긴 폼에서는 화면 밖이다). */}
+      {state.saved && !pending && (
+        <Notice tone="success">
+          랜딩 페이지 <span className="font-mono">/lp/{state.saved}</span> 를 만들었습니다.{" "}
+          <Link href="/admin/landing-pages" className="underline underline-offset-4">
+            목록 보기
+          </Link>
+        </Notice>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary">

@@ -21,6 +21,10 @@ export function StoreForm() {
 
   return (
     <form ref={formRef} {...formProps} className="flex max-w-3xl flex-col gap-5">
+      <StoreFields error={state.error} errorField={state.field} />
+
+      {state.error && <Notice tone="error">{state.error}</Notice>}
+      {/* 성공 안내도 오류와 같이 누른 버튼 바로 위에 둔다(폼 맨 위에 두면 긴 폼에서는 화면 밖이다). */}
       {state.saved && !pending && (
         <Notice tone="success">
           {state.saved === "hidden"
@@ -31,10 +35,6 @@ export function StoreForm() {
           </Link>
         </Notice>
       )}
-
-      <StoreFields error={state.error} errorField={state.field} />
-
-      {state.error && <Notice tone="error">{state.error}</Notice>}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary">
