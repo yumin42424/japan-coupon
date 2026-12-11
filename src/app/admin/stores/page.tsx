@@ -36,7 +36,7 @@ type StoreRow = {
 };
 
 const BASE = "/admin/stores";
-const STATUSES = ["public", "hidden"] as const;
+const STATUSES = ["public", "hidden", "demo"] as const;
 const SORTS = ["new", "name"] as const;
 
 const NOTICES: Record<string, NoticeEntry> = {
@@ -73,7 +73,9 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
     .select("id, name, category, area, line_available, is_active, is_demo", { count: "exact" });
 
   if (status === "public") query = query.eq("is_active", true).eq("is_demo", false);
-  else if (status === "hidden") query = query.eq("is_active", false);
+  else if (status === "hidden") query = query.eq("is_active", false).eq("is_demo", false);
+  // 데모 매장은 표에서 공개 여부와 상관없이 "데모"로 표시되고 대시보드 집계에서도 빠지므로 따로 본다.
+  else if (status === "demo") query = query.eq("is_demo", true);
   if (category) query = query.eq("category", category);
   if (area) query = query.eq("area", area);
 
@@ -154,6 +156,7 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
                 { value: "", label: "전체" },
                 { value: "public", label: "공개 중" },
                 { value: "hidden", label: "비공개" },
+                { value: "demo", label: "데모" },
               ],
             },
             {

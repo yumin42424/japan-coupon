@@ -39,7 +39,7 @@ type CouponRow = {
 };
 
 const BASE = "/admin/coupons";
-const STATUSES = ["public", "hidden", "expired"] as const;
+const STATUSES = ["public", "hidden", "expired", "demo"] as const;
 const SORTS = ["new", "ending", "title"] as const;
 
 const NOTICES: Record<string, NoticeEntry> = {
@@ -90,9 +90,13 @@ export default async function AdminCouponsPage({ searchParams }: { searchParams:
       .eq("stores.is_demo", false)
       .gte("valid_to", today);
   } else if (status === "hidden") {
-    query = query.eq("is_active", false).gte("valid_to", today);
+    query = query.eq("is_demo", false).eq("is_active", false).gte("valid_to", today);
   } else if (status === "expired") {
-    query = query.lt("valid_to", today);
+    query = query.eq("is_demo", false).lt("valid_to", today);
+  } else if (status === "demo") {
+    // 데모 쿠폰은 표에서 기간·공개 여부와 상관없이 "데모"로 표시되고 대시보드 집계에서도 빠진다.
+    // 그래서 위의 만료·비공개에는 넣지 않고 여기서 따로 본다.
+    query = query.eq("is_demo", true);
   }
   if (category) query = query.eq("stores.category", category);
   if (area) query = query.eq("stores.area", area);
@@ -166,6 +170,7 @@ export default async function AdminCouponsPage({ searchParams }: { searchParams:
                 { value: "public", label: "공개 중" },
                 { value: "hidden", label: "비공개" },
                 { value: "expired", label: "만료" },
+                { value: "demo", label: "데모" },
               ],
             },
             {

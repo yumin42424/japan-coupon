@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -27,15 +28,28 @@ function activeHref(pathname: string | null): string {
   return best;
 }
 
-// 관리자 공통 메뉴. 넓은 화면(lg 이상)에서는 사이트 머리글 바로 아래에 붙어 따라오는 왼쪽 세로 메뉴(머리글·바닥글을 가리지 않는다),
+// 관리자 공통 메뉴. 관리자 영역에는 사이트 머리글·바닥글이 없으므로(PublicChrome 이 숨긴다),
+// 넓은 화면(lg 이상)에서는 화면 맨 위부터 아래까지 차지하고 따라오는 왼쪽 세로 메뉴,
 // 좁은 화면에서는 위쪽 막대와 옆으로 미는 메뉴 줄.
 // 선택된 메뉴는 먹색 굵은 글씨와 홍색 막대로만 표시한다.
 export function AdminNav({ userName, logout }: { userName: string; logout: React.ReactNode }) {
   const current = activeHref(usePathname());
+  const stripRef = useRef<HTMLElement>(null);
+
+  // 좁은 화면의 메뉴 줄은 화면보다 길어서, 뒤쪽 메뉴(신고·사용 처리 등)에 들어가면 선택 표시가 화면 밖에 있다.
+  // 지금 메뉴가 줄 가운데에 오도록 메뉴 줄만 옆으로 옮긴다(scrollIntoView 는 페이지까지 움직일 수 있어 쓰지 않는다).
+  useEffect(() => {
+    const strip = stripRef.current;
+    const active = strip?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!strip || !active) return;
+    const s = strip.getBoundingClientRect();
+    const a = active.getBoundingClientRect();
+    strip.scrollLeft += a.left - s.left - (s.width - a.width) / 2;
+  }, [current]);
 
   return (
     <>
-      <aside className="hidden border-r border-border bg-background-alt lg:sticky lg:top-[calc(4rem+1px)] lg:flex lg:h-[calc(100dvh-4rem-1px)] lg:w-56 lg:shrink-0 lg:flex-col">
+      <aside className="hidden border-r border-border bg-background-alt lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-56 lg:shrink-0 lg:flex-col">
         <div className="border-b border-border px-5 py-5">
           <Link href="/admin" className="block text-body font-bold tracking-tight">
             K-Coupon Japan
@@ -89,7 +103,7 @@ export function AdminNav({ userName, logout }: { userName: string; logout: React
             {logout}
           </div>
         </div>
-        <nav aria-label="관리자 메뉴" className="overflow-x-auto border-t border-border">
+        <nav ref={stripRef} aria-label="관리자 메뉴" className="overflow-x-auto border-t border-border">
           <ul className="flex w-max px-2">
             {ITEMS.map(({ href, label }) => {
               const active = href === current;
