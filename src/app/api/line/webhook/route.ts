@@ -119,7 +119,7 @@ function buildNearbyFlexMessage(items: Array<NearbyCouponRow & { distance: numbe
                 text: item.title,
                 size: "sm",
                 weight: "bold",
-                color: "#E0434B",
+                color: "#b3242f",
                 wrap: true,
                 margin: "md",
               },
@@ -135,7 +135,7 @@ function buildNearbyFlexMessage(items: Array<NearbyCouponRow & { distance: numbe
               {
                 type: "button",
                 style: "primary",
-                color: "#E0434B",
+                color: "#cd2e3a",
                 height: "sm",
                 action: { type: "uri", label: "クーポンを見る", uri: `${SITE_URL}/coupons/${item.id}` },
               },
