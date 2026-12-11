@@ -38,8 +38,11 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 export function ImportForm() {
   const [state, formAction, pending] = useActionState(runImport, initialState);
   const [text, setText] = useState("");
+  // 마지막으로 "등록"을 누를 때 보낸 내용. 등록에 성공한 뒤 같은 내용으로 한 번 더 누르면 매장이 두 번 만들어지므로, 그 경우 버튼을 막는다.
+  const [committedText, setCommittedText] = useState<string | null>(null);
   const drafts = state.drafts ?? [];
   const okCount = drafts.filter((d) => d.problems.length === 0).length;
+  const justRegistered = !!state.created && state.created.length > 0 && committedText === text;
 
   return (
     <div className="flex flex-col gap-8">
@@ -54,7 +57,14 @@ export function ImportForm() {
         </pre>
       </section>
 
-      <form action={formAction} className="flex flex-col gap-3">
+      <form
+        action={formAction}
+        onSubmit={(e) => {
+          const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+          setCommittedText(submitter?.value === "commit" ? text : null);
+        }}
+        className="flex flex-col gap-3"
+      >
         <SectionHeading title="2. 받은 내용 붙여넣기" />
         <label htmlFor="import-text" className="sr-only">
           매장이 채워 보낸 내용
@@ -78,12 +88,18 @@ export function ImportForm() {
             type="submit"
             name="intent"
             value="commit"
-            disabled={pending || drafts.length === 0 || okCount === 0}
+            disabled={pending || drafts.length === 0 || okCount === 0 || justRegistered}
             className="btn btn-primary"
           >
             문제 없는 {okCount}곳 등록 (비공개)
           </button>
         </div>
+        {justRegistered && (
+          <p className="text-caption text-muted">
+            방금 등록한 내용입니다. 같은 내용을 다시 등록하면 매장이 두 번 만들어지므로 등록 버튼을 막아 두었습니다. 다른 매장을 등록하려면 내용을
+            바꿔 미리보기를 눌러 주세요.
+          </p>
+        )}
         <p className="text-caption text-muted">
           미리보기를 먼저 확인하세요. 등록하면 매장과 「お会計n%OFF」 쿠폰이 <b>비공개</b>로 만들어지고, 매장 관리에서 내용을 확인한 뒤 공개합니다.
           &lsquo;문제&rsquo;가 표시된 매장은 등록하지 않습니다.
